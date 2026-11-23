@@ -1,0 +1,39 @@
+# Predict which customers will leave, and check the model honestly.
+# The sample data is made up. Run:  python ../plain.py customer_churn.plain
+
+load customers from "churn.csv"
+show profile(customers)
+
+# Models need numbers, so turn the plan into 0/1 columns
+set customers to dummies(customers, "plan")
+set features to ["tenure_months", "monthly_spend", "support_calls", "plan_basic", "plan_premium"]
+
+# Which kind of model works best? A fair test on customers the model has not seen.
+show compare_models(customers, "churned", features, 42)
+
+# Keep 25% aside, train on the rest, then test
+set parts to split_data(customers, 0.25, 42)
+set train to train of parts
+set test to test of parts
+set model to fit_logistic(train, "churned", features)
+
+show "What drives leaving (positive = more likely to leave):"
+set drivers to table(["feature", "effect"], features, coefficients of model)
+show drivers
+
+set guess to predict(model, test)
+set actual to churned of test
+show "Accuracy:", percent(accuracy(actual, guess), 1)
+show "Precision:", percent(precision(actual, guess, "yes"), 1), " Recall:", percent(recall(actual, guess, "yes"), 1), " F1:", round(f1(actual, guess, "yes"), 3)
+show "AUC:", round(auc(actual, probability(model, test), "yes"), 3)
+show confusion(actual, guess)
+
+# Who should the team call first?
+set risk of test to column(probability(model, test))
+sort test by risk down
+save test to "churn_risk.xlsx#At risk"
+show "Top 5 at risk:"
+show first(test, 5)
+
+# A stricter check: five different splits
+show cross_validate(customers, "churned", features, "forest", 5, 1)

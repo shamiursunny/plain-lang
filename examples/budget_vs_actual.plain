@@ -1,0 +1,32 @@
+# Budget versus actual by department and account, with an over-budget flag.
+# The sample data is made up. Run:  python ../plain.py budget_vs_actual.plain
+
+load budget from "budget.csv"
+load actuals from "actuals.csv"
+
+set budget_amount of budget to amount
+join actuals with budget by month, department, account
+
+set budget_amount of actuals to number(budget_amount, 0)
+set variance of actuals to amount - budget_amount
+set variance_pct of actuals to variance / budget_amount where budget_amount > 0
+set status of actuals to "OVER BUDGET" where variance_pct > 0.1
+set status of actuals to "ok" where status = ""
+
+sort actuals by variance down
+save actuals to "variance_detail.xlsx#Detail"
+
+group actuals by department into by_dept
+set variance_pct of by_dept to variance / budget_amount
+set variance_pct of by_dept to percent(variance_pct, 1)
+show by_dept
+
+# Months across the top, one row per department
+sort actuals by month
+set m of actuals to month_name(month)
+set report to pivot(actuals, "department", "m", "amount")
+show report
+save report to "spend_by_month.xlsx#Spend"
+
+set over of actuals to 1 where status = "OVER BUDGET"
+show "Lines over budget by more than 10%:", sum(over of actuals), "of", length(actuals)

@@ -1,0 +1,21 @@
+# Is a project worth it? And what does a loan cost?
+# Run:  python ../plain.py dcf_and_loan.plain
+
+set flows to [-250000, 60000, 85000, 95000, 110000, 120000]
+show "NPV at 10%:", format(npv(0.10, flows), 0)
+show "IRR:", percent(irr(flows), 1)
+show "Payback (years):", round(payback(flows), 1)
+
+# What if the discount rate changes?
+set rates to [0.06, 0.08, 0.10, 0.12, 0.15]
+set values to []
+repeat each r in rates
+    add npv(r, flows) to values
+set sensitivity to table(["rate", "npv"], rates, values)
+show sensitivity
+
+# A 5-year loan of 250,000 at 6.5% a year, paid monthly
+set schedule to amortize(250000, 0.065 / 12, 60)
+show "Monthly payment:", format(payment of schedule[1], 2)
+show "Total interest:", format(sum(interest of schedule), 2)
+save schedule to "loan_schedule.xlsx#Schedule"

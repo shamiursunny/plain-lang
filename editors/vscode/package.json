@@ -1,0 +1,34 @@
+{
+  "name": "plain-lang",
+  "displayName": "Plain",
+  "description": "Syntax highlighting for the Plain language",
+  "version": "1.3.0",
+  "publisher": "plain-lang",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "plain",
+        "aliases": [
+          "Plain"
+        ],
+        "extensions": [
+          ".plain"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "plain",
+        "scopeName": "source.plain",
+        "path": "./syntaxes/plain.tmLanguage.json"
+      }
+    ]
+  }
+}

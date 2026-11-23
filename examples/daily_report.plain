@@ -1,0 +1,13 @@
+# Send a sales summary to Slack, Discord, Make, Zapier or n8n.
+# Put the web address in a secret first (Mac/Linux): export REPORT_URL=https://hooks...
+# Try it safely first:  python plain.py daily_report.plain --test
+# Repeat every day:     python plain.py daily_report.plain --every 1440
+
+alert secret("REPORT_URL")
+
+load orders from "orders.csv"
+set amount of orders to number(amount, 0)
+keep orders where amount > 0
+group orders by region into report
+
+send "Sales today: " + sum(amount of orders) + " from " + length(orders) + " orders" to secret("REPORT_URL")

@@ -1,0 +1,20 @@
+# Group customers into segments and describe each group.
+# Run:  python ../plain.py customer_segments.plain
+
+load customers from "churn.csv"
+set features to ["tenure_months", "monthly_spend", "support_calls"]
+
+# K-means is distance based, so put the columns on the same scale first
+set scaled to customers
+set tenure_z of scaled to column(zscore(tenure_months of scaled))
+set spend_z of scaled to column(zscore(monthly_spend of scaled))
+set calls_z of scaled to column(zscore(support_calls of scaled))
+
+set model to kmeans(scaled, ["tenure_z", "spend_z", "calls_z"], 4, 7)
+set segment of customers to column(predict(model, scaled))
+show "Customers per segment:", sizes of model
+
+show aggregate(customers, "segment", "monthly_spend", "mean")
+show aggregate(customers, "segment", "tenure_months", "mean")
+show aggregate(customers, "segment", "support_calls", "mean")
+save chart("scatter", customers, "tenure_months", "monthly_spend", "Tenure and spend") to "segments.svg"

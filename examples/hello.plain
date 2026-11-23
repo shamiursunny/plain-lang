@@ -1,0 +1,14 @@
+# My first Plain program
+show "What is your name?"
+ask name
+show "Hello, " + name + "!"
+
+show "How old are you?"
+ask age
+if age >= 18
+    show "You are an adult."
+else if age >= 13
+    show "You are a teenager."
+else
+    show "You are a kid."
+show "Next year you will be", age + 1

@@ -1,0 +1,36 @@
+# Risk report for a stock against its market index, plus a simple simulation.
+# The sample prices are made up. Run:  python ../plain.py risk_report.plain
+
+load prices from "prices.csv"
+set stock_ret of prices to column(pct_change(stock of prices))
+set market_ret of prices to column(pct_change(market of prices))
+set drawdown of prices to column(drawdown(stock of prices))
+
+set r to stock_ret of prices
+set m to market_ret of prices
+set report to table(["measure", "value"], ["Daily return (average)", "Volatility (yearly)", "Sharpe (yearly)", "Beta vs market", "Correlation", "Worst drawdown", "95% daily VaR", "95% daily expected shortfall", "Skewness", "Excess kurtosis"], [percent(sum(r) / length(r), 3), percent(volatility(r, 252), 1), round(sharpe(r, 0, 252), 2), round(beta(r, m), 2), round(correlation(r, m), 2), percent(max_drawdown(stock of prices), 1), percent(var_hist(r, 0.95), 2), percent(es_hist(r, 0.95), 2), round(skewness(r), 2), round(kurtosis(r), 2)])
+show report
+
+# Simulate 2,000 possible years using this stock's own average and spread
+seed(42)
+set mu to sum(r) / length(r)
+set sd to stdev(r)
+set outcomes to []
+repeat 2000 times
+    set growth to 1
+    repeat 252 times
+        set growth to growth * (1 + normal(mu, sd))
+    add growth - 1 to outcomes
+show "Simulated one-year return:"
+show "  5th percentile:", percent(percentile(outcomes, 5), 1)
+show "  median:        ", percent(median(outcomes), 1)
+show "  95th percentile:", percent(percentile(outcomes, 95), 1)
+show "  chance of a loss:", percent(length(keep_neg(outcomes)) / length(outcomes), 1)
+
+to keep_neg(values)
+    set bad to []
+    repeat each v in values
+        if v < 0
+            add v to bad
+    give bad
+save report to "risk_report.xlsx#Risk"

@@ -1,0 +1,31 @@
+# Did the new page win? Statistics, charts and a shareable HTML report.
+# The sample data is made up. Run:  python ../plain.py ab_test_report.plain
+# (The column called "group" becomes group_ because group is a Plain word.)
+
+load users from "experiment.csv"
+set conv of users to 0
+set conv of users to 1 where converted = "yes"
+
+set control to users
+keep control where group_ = "control"
+set variant to users
+keep variant where group_ = "variant"
+
+set result to ab_test(sum(conv of control), length(control), sum(conv of variant), length(variant))
+show "Conversion: control", percent(rate_a of result, 1), " variant", percent(rate_b of result, 1)
+show "Lift:", percent(lift of result, 1), " p-value:", round(p of result, 4)
+
+# Order value among buyers (blank cells are skipped automatically)
+set orders to ttest(order_value of variant, order_value of control)
+show "Average order value: variant", round(mean_a of orders, 2), " control", round(mean_b of orders, 2), " p-value:", round(p of orders, 4)
+show "95% range for the variant's order value:", ci_mean(order_value of variant, 0.95)
+
+set summary to table(["arm", "conversion"], ["control", "variant"], [rate_a of result, rate_b of result])
+save chart("bar", summary, "arm", "conversion", "Conversion rate by group") to "conversion.svg"
+set dist to histogram(order_value of variant, 10)
+save chart("bar", dist, "bin_start", "count", "Order value (variant)") to "order_values.svg"
+
+set verdict to "No clear winner yet"
+if p of result < 0.05
+    set verdict to "The difference is unlikely to be chance (p below 0.05)"
+save "<h1>A/B test</h1><p>" + verdict + "</p><p>Control " + percent(rate_a of result, 1) + ", variant " + percent(rate_b of result, 1) + ".</p>" to "ab_report.html"

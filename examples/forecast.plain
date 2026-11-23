@@ -1,0 +1,25 @@
+# Monthly revenue: moving average, year-over-year growth and a 12-month forecast.
+# The sample data is made up. Run:  python ../plain.py forecast.plain
+
+load sales from "revenue_monthly.csv"
+set rolling3 of sales to column(rolling_avg(revenue of sales, 3))
+set prior_year of sales to column(lag(revenue of sales, 12))
+set yoy of sales to revenue / prior_year - 1 where prior_year > 0
+set yoy_pct of sales to percent(yoy, 1) where yoy != ""
+show sales
+
+# Forecast the next 12 months from the trend and the seasonal pattern
+set future to seasonal(revenue of sales, 12, 12)
+set last to month of sales[length(sales)]
+set months to []
+set k to 1
+repeat 12 times
+    add period(add_months(last, k), "month") to months
+    set k to k + 1
+set forecast to table(["month", "forecast_revenue"], months, future)
+show forecast
+
+set last12 to rolling_sum(revenue of sales, 12)[length(sales)]
+show "Last 12 months:", format(last12, 0)
+show "Next 12 months:", format(sum(future), 0), "(", percent(sum(future) / last12 - 1, 1), "growth )"
+save forecast to "forecast.xlsx#Forecast"

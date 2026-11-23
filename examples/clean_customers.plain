@@ -1,0 +1,22 @@
+# Clean a messy customer list, add order totals, build a report.
+# Run:  python plain.py clean_customers.plain
+
+load customers from "customers.csv"
+set full_name of customers to title(trim(full_name))
+set email_address of customers to lower(trim(email_address))
+set phone of customers to digits(phone)
+set signup_date of customers to date(signup_date)
+unique customers by email_address
+save customers to "customers_clean.csv"
+
+load orders from "orders.csv"
+set amount of orders to number(amount, 0)
+join orders with customers by customer_id
+keep orders where amount > 0
+sort orders by amount down
+group orders by region into report
+show report
+show "Total:", sum(amount of orders)
+
+# Nothing is lost silently: every removed row is saved with the reason.
+save removed to "removed.csv"

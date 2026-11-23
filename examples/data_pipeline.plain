@@ -1,0 +1,31 @@
+# A small, safe data pipeline: load, check, clean, store in a database, build a metrics table.
+# Run:  python ../plain.py data_pipeline.plain      (check first:  --check)
+
+load customers from "customers.csv"
+load orders from "orders.csv"
+
+# 1. The data must look as promised, or the job stops and alerts you
+require_columns(customers, ["customer_id", "email_address"])
+require_columns(orders, ["order_id", "customer_id", "amount", "region"])
+set problems to check_unique(orders, "order_id") + check_not_blank(orders, "amount")
+if length(problems) > 0
+    save problems to "data_problems.csv"
+    show "Rows with problems:", length(problems), "(saved to data_problems.csv)"
+
+# 2. Clean
+set amount of orders to number(amount, 0)
+set email_address of customers to lower(trim(email_address))
+unique customers by email_address
+
+# 3. Store in a database (SQLite, built in) and build a model with SQL
+save customers to "warehouse.db#customers"
+save orders to "warehouse.db#orders"
+load metrics from "warehouse.db" with "select o.region, count(*) as orders, round(sum(o.amount), 2) as revenue, count(distinct o.customer_id) as buyers from orders o join customers c on c.customer_id = o.customer_id where o.amount > 0 group by o.region order by revenue desc"
+show metrics
+save metrics to "warehouse.db#daily_metrics"
+
+# 4. Hand the result to other tools
+save metrics to "daily_metrics.jsonl"
+save metrics to "daily_metrics.csv"
+if length(metrics) = 0
+    fail("The metrics table is empty. Check the source files.")

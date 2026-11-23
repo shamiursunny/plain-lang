@@ -1,0 +1,7 @@
+Order ID,Customer ID,Amount,Region
+A1,1,"$1,200.50",West
+A2,2,300,East
+A3,2,(50.00),East
+A4,3,75.25,West
+A5,9,10,North
+A6,4,,West

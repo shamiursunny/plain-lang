@@ -1,0 +1,33 @@
+{
+  "scopeName": "source.plain",
+  "name": "Plain",
+  "patterns": [
+    {
+      "name": "comment.line.number-sign.plain",
+      "match": "#.*$"
+    },
+    {
+      "name": "string.quoted.double.plain",
+      "begin": "\"",
+      "end": "\"(?!\")",
+      "patterns": [
+        {
+          "match": "\"\"",
+          "name": "constant.character.escape.plain"
+        }
+      ]
+    },
+    {
+      "name": "constant.numeric.plain",
+      "match": "\\b(\\d+(\\.\\d+)?|\\.\\d+)([eE][+-]?\\d+)?\\b"
+    },
+    {
+      "name": "keyword.control.plain",
+      "match": "\\b(add|alert|and|ask|by|down|each|else|false|from|give|group|if|in|into|join|keep|load|not|of|or|repeat|save|send|set|show|sort|times|to|true|unique|where|while|with)\\b"
+    },
+    {
+      "name": "support.function.builtin.plain",
+      "match": "\\b(ab_test|abs|accuracy|add_months|aggregate|allocate|amortize|auc|average|beta|bs|cagr|chart|check_in|check_not_blank|check_range|check_unique|chi_square|ci_mean|column|combine|compare_models|compound|confusion|contains|correlation|counts|covariance|cross_validate|cumsum|date|days_between|describe|diff|digits|drawdown|dummies|ema|es_hist|exp|f1|fail|fetch|first|fit_forest|fit_knn|fit_linear|fit_logistic|fit_tree|format|fv|histogram|implied_vol|irr|json_parse|json_text|kmeans|kurtosis|lag|length|ln|log_returns|lower|mae|max|max_drawdown|median|min|month|month_end|month_name|normal|npv|number|payback|pct_change|percent|percentile|period|pivot|pmt|post|power|precision|predict|probability|profile|pv|r2_score|random|read_text|recall|regress|replace|require_columns|rmse|rolling_avg|rolling_std|rolling_sum|round|seasonal|secret|seed|sharpe|skewness|smooth|split|split_data|sql|sqrt|stdev|sum|table|text|title|today|trend|trim|ttest|upper|var_hist|variance|volatility|xirr|xnpv|year|zscore)(?=\\()"
+    }
+  ]
+}

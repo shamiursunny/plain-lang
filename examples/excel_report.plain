@@ -1,0 +1,12 @@
+# Turn raw orders into an Excel report with a summary sheet.
+# Run:  python ../plain.py excel_report.plain
+
+load orders from "orders.csv"
+set amount of orders to number(amount, 0)
+keep orders where amount > 0
+sort orders by amount down
+save orders to "orders_clean.xlsx#Orders"
+
+group orders by region into summary
+save summary to "summary.xlsx#Summary"
+show summary

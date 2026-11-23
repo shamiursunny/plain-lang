@@ -1,0 +1,18 @@
+# Guess the number game
+set secret to random(1, 20)
+set tries to 0
+set won to false
+
+show "I am thinking of a number from 1 to 20."
+repeat while not won
+    show "Your guess?"
+    ask guess
+    set tries to tries + 1
+    if guess = secret
+        set won to true
+    else if guess < secret
+        show "Too low."
+    else
+        show "Too high."
+
+show "You got it in", tries, "tries!"

@@ -1,0 +1,7 @@
+.git
+*.log
+*.lock
+__pycache__
+*.env
+examples
+tests

@@ -1,0 +1,6 @@
+Customer ID,Full Name,Email Address,Phone,Signup Date,Country
+1, alice  SMITH ,Alice@Example.com,(555) 123-4567,03/15/2024,USA
+2,bob jones,bob@example.com,555.987.6543,2024-03-20,USA
+3,Alice Smith,ALICE@example.com,5551234567,15 March 2024,USA
+4,carol white,,555-000-1111,not a date,UK
+5,dan brown,dan@example.com,,25/12/2024,UK

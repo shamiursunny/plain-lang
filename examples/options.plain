@@ -1,0 +1,19 @@
+# Black-Scholes prices and Greeks for a ladder of strikes, and an implied volatility.
+# Run:  python ../plain.py options.plain
+
+set spot to 100
+set strikes to [80, 90, 100, 110, 120]
+set calls to []
+set puts to []
+set deltas to []
+repeat each k in strikes
+    set c to bs("call", spot, k, 0.5, 0.04, 0.25)
+    set p to bs("put", spot, k, 0.5, 0.04, 0.25)
+    add round(price of c, 2) to calls
+    add round(price of p, 2) to puts
+    add round(delta of c, 3) to deltas
+set ladder to table(["strike", "call", "put", "call_delta"], strikes, calls, puts, deltas)
+show ladder
+
+# The market says a 105-strike call costs 6.10. What volatility is that?
+show "Implied volatility:", percent(implied_vol("call", 6.10, spot, 105, 0.5, 0.04), 1)
