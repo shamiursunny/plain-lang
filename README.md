@@ -43,6 +43,8 @@ Read `SECURITY.md` (what is protected and what is your job), `ACCURACY.md` (what
 `--check`, then `--test`, then a real run on a copy of the data; secrets in the environment or `--env-file`; `alert` near the top; `--timeout`; a scheduler;
 and `PLAIN_LOG_FORMAT=json` if your log tool wants JSON. A `Dockerfile` and a GitHub release workflow are included (not run by the author).
 
+Hard-problem results: `CHALLENGES.md` (90 of 90 pass).
+
 ## Install
 
 Either use it as a single file:
@@ -108,7 +110,7 @@ Only one copy of a job runs at a time. A second copy exits with code 3. A lock l
 python -m unittest discover -s tests -v
 ```
 
-142 tests cover the language, data steps, CSV/JSON/Excel/SQLite, finance, statistics and machine learning functions, web calls against a local test server, and the command line.
+143 tests cover the language, data steps, CSV/JSON/Excel/SQLite, finance, statistics and machine learning functions, web calls against a local test server, and the command line.
 `python tests/validate_against_scipy.py` and `python tests/validate_ml_stats.py` (they need numpy, scipy, pandas and scikit-learn) compare 146 results with those libraries, and `python tests/accuracy_audit.py` runs 6,244 checks on random and real data.
 `.github/workflows/tests.yml` runs them on Linux, Windows and macOS with Python 3.8, 3.10 and 3.12.
 

@@ -12,7 +12,7 @@ Stop runaway jobs:    python plain.py myjob.plain --timeout 600
 
 Only needs Python 3.8 or newer. No installs.
 """
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 
 import calendar
 import csv
@@ -2557,11 +2557,13 @@ def sql_load_table(con, name, rows, line):
     kinds = []
     for c in cols:
         vals = [r.get(c, "") for r in rows if not blank(r.get(c, ""))]
-        kinds.append("INTEGER" if vals and all(isinstance(v, int) and not isinstance(v, bool) for v in vals)
+        too_big = any(isinstance(v, int) and not isinstance(v, bool) and not -2 ** 63 <= v < 2 ** 63 for v in vals)
+        kinds.append("TEXT" if too_big else "INTEGER" if vals and all(isinstance(v, int) and not isinstance(v, bool) for v in vals)
                      else "REAL" if vals and all(is_num(v) for v in vals) else "TEXT")
     con.execute('CREATE TABLE "%s" (%s)' % (name, ", ".join('"%s" %s' % (c, k) for c, k in zip(cols, kinds))))
     con.executemany('INSERT INTO "%s" VALUES (%s)' % (name, ",".join("?" * len(cols))),
-                    [[None if blank(r.get(c, "")) else (fmt(r[c]) if not isinstance(r[c], (int, float, str)) or isinstance(r[c], bool) else r[c])
+                    [[None if blank(r.get(c, "")) else (fmt(r[c]) if not isinstance(r[c], (int, float, str)) or isinstance(r[c], bool)
+                                                       or (isinstance(r[c], int) and not -2 ** 63 <= r[c] < 2 ** 63) else r[c])
                       for c in cols] for r in rows])
 
 

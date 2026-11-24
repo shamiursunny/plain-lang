@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- **Fix:** whole numbers beyond SQLite's 64-bit range (20-digit IDs) crashed or became inexact when saved to SQLite or used in `sql()`. They are now kept exactly, as text. Found by the 90-challenge suite (`CHALLENGES.md`).
+- 143 tests.
+
 ## 1.3.0
 
 Production hardening. Everything from 1.0 to 1.2 still works.

@@ -1022,6 +1022,12 @@ class TestDataScience(Base):
         self.fails('show predict(5, [])', "needs a model", 1)
         self.fails('show predict(fit_linear(table(["x", "y"], [1, 2], [1, 2]), "y", ["x"]), table(["z"], [1]))', 'no column called "x"', 1)
 
+    def test_numbers_too_big_for_sqlite_are_kept_as_text(self):
+        self.run_plain('set t to table(["id"], [12345678901234567890, 7])\nsave t to "w.db#t"\nload u from "w.db#t"\n'
+                       'set v to sql("select id from t", "t", t)')
+        self.assertEqual([r["id"] for r in self.it.globals.vars["u"]], ["12345678901234567890", "7"])
+        self.assertEqual(self.it.globals.vars["v"], [{"id": "12345678901234567890"}, {"id": "7"}])
+
     def test_logistic_model(self):
         t = [{"x": float(i), "y": "yes" if i > 5 else "no"} for i in range(-3, 14) if i != 5] + [{"x": 4.0, "y": "yes"}, {"x": 7.0, "y": "no"}]
         m = self.val('fit_logistic(t, "y", ["x"])', t=t)
