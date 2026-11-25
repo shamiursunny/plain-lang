@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0
+
+Operations features for real scheduled jobs. Everything before still works.
+
+- **Incremental jobs**: `remember("name", value)` and `remembered("name", fallback)` keep values between runs in `job.state.json` (see `examples/incremental_load.plain`). `--test` never writes them.
+- **`--ping URL`**: a heartbeat sent after each successful real run, so a job that silently stops running gets noticed by a monitor such as healthchecks.io. Keys in the address are hidden from logs.
+- **Binary files** (such as Parquet) are refused with a clear message instead of being read as garbage.
+- GitHub community files (issue and pull request templates, code of conduct, dependabot) and a CI job that runs the reference-library checks and the 90 hard problems.
+- 148 tests.
+
 ## 1.4.0
 
 - **2.4 times faster** on typical cleaning jobs (100,000 rows: 3.8 s to 1.6 s). Dates are read through a cache with fast paths; common text and number checks are quicker. Results are unchanged, proven on 60,000 date strings (one improvement: year 0001 now prints as `0001`, not `1`).

@@ -1239,5 +1239,64 @@ class TestProductionSafety(Base):
         self.assertEqual(bad[:3], [])
 
 
+class TestOperations(Base):
+    def cli(self, *args):
+        return subprocess.run([sys.executable, os.path.join(ROOT, "plain.py")] + list(args), capture_output=True, text=True, cwd=self.dir, timeout=60)
+
+    def test_remember_and_recall_carry_values_between_runs(self):
+        state = os.path.join(self.dir, "j.state.json")
+        src = 'set n to remembered("count", 0)\nremember("count", n + 1)\nremember("rows", [1, "a"])\nshow n'
+        outs = []
+        for _ in range(3):
+            out = []
+            plain.Interpreter(src, write=out.append, base_dir=self.dir, logger=lambda m: None, state_path=state).run()
+            outs.append(out[0])
+        self.assertEqual(outs, ["0", "1", "2"])
+        with open(state, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"count": 3, "rows": [1, "a"]})
+        self.assertEqual(self.run_plain('show remembered("nothing"), remembered("nothing", 7)'), [" 7"])
+
+    def test_remember_is_not_saved_in_test_mode_and_bad_files_are_ignored(self):
+        state = os.path.join(self.dir, "j.state.json")
+        plain.Interpreter('remember("a", 1)', write=print, base_dir=self.dir, logger=lambda m: None, state_path=state, test=True).run()
+        self.assertFalse(os.path.exists(state))
+        with open(state, "w") as f:
+            f.write("{broken")
+        out = []
+        plain.Interpreter('show remembered("a", "fresh")', write=out.append, base_dir=self.dir, logger=lambda m: None, state_path=state).run()
+        self.assertEqual(out, ["fresh"])
+        self.fails('remember(5, 1)', "needs a name", 1)
+        self.fails('remember("a", fetch)', "no value yet", 1)
+
+    def test_incremental_example_loads_only_new_rows(self):
+        self.write("orders.csv", "order_id,amount\n1,10\n2,20\n")
+        job = self.write("j.plain", 'load t from "orders.csv"\nset last to remembered("last", 0)\nkeep t where order_id > last\n'
+                         'show "new rows:", length(t)\nif length(t) > 0\n    remember("last", max(order_id of t))\n')
+        self.assertIn("new rows: 2", self.cli(job).stdout)
+        self.assertIn("new rows: 0", self.cli(job).stdout)
+        self.write("orders.csv", "order_id,amount\n1,10\n2,20\n3,30\n")
+        self.assertIn("new rows: 1", self.cli(job).stdout)
+
+    def test_heartbeat_is_sent_only_after_a_successful_real_run(self):
+        s = Server(lambda m, p, n: (200, {}, b"OK"))
+        self.addCleanup(s.stop)
+        ok = self.write("ok.plain", 'show 1\n')
+        bad = self.write("bad.plain", 'show 1 / 0\n')
+        url = s.url + "/ping/abc?key=SECRET"
+        r = self.cli(ok, "--ping", url)
+        self.assertEqual((r.returncode, len(s.requests)), (0, 1))
+        self.assertNotIn("SECRET", r.stderr)
+        self.cli(bad, "--ping", url)
+        self.cli(ok, "--ping", url, "--test")
+        self.cli(ok, "--ping", url, "--check")
+        self.assertEqual(len(s.requests), 1)
+        self.assertEqual(self.cli(ok, "--ping", "nope").returncode, 2)
+
+    def test_binary_files_are_refused_not_turned_into_garbage(self):
+        with open(os.path.join(self.dir, "b.parquet"), "wb") as f:
+            f.write(b"PAR1\x00\x01\x02\x00binary")
+        self.fails('load t from "b.parquet"', "binary file", 1)
+
+
 if __name__ == "__main__":
     unittest.main()

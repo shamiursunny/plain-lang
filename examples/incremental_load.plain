@@ -1,0 +1,9 @@
+# Load only the rows that are new since the last run, then remember where we stopped.
+# Run it again and again:  python ../plain.py incremental_load.plain
+set last to remembered("last_order_id", 0)
+load orders from "orders.csv"
+keep orders where order_id > last
+show "New orders this run:", length(orders)
+if length(orders) > 0
+    save orders to "new_orders.csv"
+    remember("last_order_id", max(order_id of orders))

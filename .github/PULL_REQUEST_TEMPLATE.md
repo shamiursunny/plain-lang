@@ -1,0 +1,4 @@
+- [ ] `python -m unittest discover -s tests` passes
+- [ ] I added a test for this change
+- [ ] Existing programs behave the same (1.x compatibility)
+- [ ] I updated `CHANGELOG.md` and the reference docs

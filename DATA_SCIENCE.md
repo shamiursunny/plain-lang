@@ -83,6 +83,11 @@ if length(bad) > 0
     fail("Duplicate order ids found")
 ```
 
+## Incremental jobs
+
+`remembered("name", fallback)` reads a value saved by an earlier run and `remember("name", value)` saves one (numbers, text, lists, rows) in `job.state.json` next to the program.
+Use them to load only new rows, as in `examples/incremental_load.plain`. In `--test` runs nothing is saved.
+
 ## Connecting to systems (forward deployed work)
 
 | Function | Meaning |

@@ -12,7 +12,7 @@ Stop runaway jobs:    python plain.py myjob.plain --timeout 600
 
 Only needs Python 3.8 or newer. No installs.
 """
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 import calendar
 import csv
@@ -2711,7 +2711,7 @@ FUNCS.update({
     "auc": (2, 3, f_auc), "compare_models": (3, 4, f_compare_models), "cross_validate": (4, 6, f_cross_validate),
     "sql": (1, 40, f_sql), "json_parse": (1, 1, f_json_parse), "json_text": (1, 1, f_json_text), "chart": (4, 5, f_chart),
 })
-SELF_FUNCS = {"fetch": (1, 2), "post": (2, 3), "read_text": (1, 1)}
+SELF_FUNCS = {"fetch": (1, 2), "post": (2, 3), "read_text": (1, 1), "remember": (2, 2), "remembered": (1, 2)}
 BUILTINS = CORE_BUILTINS | set(FUNCS) | set(SELF_FUNCS)
 
 
@@ -2766,9 +2766,10 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
 
 class Interpreter:
     def __init__(self, source, read=input, write=print, base_dir=".", logger=None,
-                 test=False, retry_wait=1.0, timeout=0):
+                 test=False, retry_wait=1.0, timeout=0, state_path=None):
         self.read, self.write = read, write
         self.limit, self.deadline, self.steps = timeout, None, 0
+        self.state_path, self.state = state_path, {}
         if sys.getrecursionlimit() < 8000:
             sys.setrecursionlimit(8000)
         self.base_dir, self.test, self.retry_wait = base_dir, test, retry_wait
@@ -2793,7 +2794,45 @@ class Interpreter:
     def log(self, msg):
         self.logger(msg)
 
+    def load_state(self):
+        if self.state_path and os.path.exists(self.state_path):
+            try:
+                with open(self.state_path, encoding="utf-8") as f:
+                    data = json.load(f)
+                self.state = data if isinstance(data, dict) else {}
+            except (OSError, ValueError):
+                self.log("could not read the saved values; starting fresh")
+
+    def fn_remembered(self, a, line):
+        """remembered("name") or remembered("name", fallback): a value saved by an earlier run."""
+        if not isinstance(a[0], str):
+            raise PlainError('remembered needs a name in quotes, like remembered("last_id", 0).', line)
+        return self.state.get(a[0], a[1] if len(a) > 1 else "")
+
+    def fn_remember(self, a, line):
+        """remember("name", value): keep a value for the next run (for loading only new rows)."""
+        name, value = a
+        if not isinstance(name, str) or not name:
+            raise PlainError('remember needs a name in quotes, like remember("last_id", 120).', line)
+        try:
+            json.dumps(value)
+        except (TypeError, ValueError):
+            raise PlainError("remember can keep numbers, text, lists and rows.", line)
+        self.state[name] = value
+        if self.test or not self.state_path:
+            self.log("[test] would remember %s" % name if self.test else "remembered %s (this run only)" % name)
+            return None
+        tmp = self.state_path + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.state, f, ensure_ascii=False)
+            os.replace(tmp, self.state_path)
+        except OSError as e:
+            raise PlainError("I cannot save the remembered values: %s" % (e.strerror or e), line)
+        return None
+
     def run(self):
+        self.load_state()
         self.globals.vars["removed"] = []
         if self.limit:
             self.deadline = time.time() + self.limit
@@ -3018,6 +3057,8 @@ class Interpreter:
                         text = f.read()
                 except OSError:
                     raise PlainError('I cannot read "%s".' % src, line)
+        if "\x00" in text[:4096]:
+            raise PlainError('"%s" looks like a binary file (such as Parquet), not text. Convert it to CSV, Excel or JSON first.' % src, line)
         if re.search(r"\.(jsonl|ndjson)($|\?)", path, re.I):
             return self.jsonl_rows(text, src, line)
         if text.lstrip()[:1] in ("[", "{") or re.search(r"\.json($|\?)", path, re.I):
@@ -3600,6 +3641,7 @@ Use:  plain myjob.plain                 run a job
       plain myjob.plain --every 30      repeat every 30 minutes
       plain myjob.plain --timeout 600   stop it if it runs longer than 600 seconds
       plain myjob.plain --env-file secrets.env   load secrets from a file (keep it out of Git)
+      plain myjob.plain --ping https://...   tell a monitor each time the job finishes
       plain --version
 
 (If you did not install it, use: python plain.py myjob.plain)
@@ -3631,7 +3673,21 @@ def acquire_lock(lock, max_age):
     return True
 
 
-def run_file(path, test=False, timeout=0, check=False):
+def send_ping(url, log):
+    """A heartbeat: tells a monitor (such as healthchecks.io) that the job finished, so a job that never runs gets noticed."""
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Plain/" + __version__})
+            with urllib.request.build_opener(SafeRedirect).open(req, timeout=10) as r:
+                r.read(1024)
+            log("ping sent to " + redact_url(url))
+            return
+        except (urllib.error.URLError, OSError):
+            time.sleep(attempt)
+    log("could not reach the ping address " + redact_url(url))
+
+
+def run_file(path, test=False, timeout=0, check=False, ping=None):
     """Runs one program once. Returns 0 on success, 1 on failure, 3 if skipped."""
     try:
         with open(path, encoding="utf-8-sig") as f:
@@ -3647,7 +3703,7 @@ def run_file(path, test=False, timeout=0, check=False):
     locked = False
     try:
         it = Interpreter(source, base_dir=os.path.dirname(os.path.abspath(path)),
-                         logger=log, test=test, timeout=timeout)
+                         logger=log, test=test, timeout=timeout, state_path=base + ".state.json")
         if check:
             print("OK: %s has %d top-level statements and no mistakes I can find." % (path, len(it.program)))
             return 0
@@ -3659,6 +3715,8 @@ def run_file(path, test=False, timeout=0, check=False):
             log("TEST MODE: nothing will be sent")
         it.run()
         log("finished in %.1f seconds" % (time.time() - started))
+        if ping and not test:
+            send_ping(ping, log)
         return 0
     except PlainError as e:
         where = "line %s" % e.line if e.line else "the program"
@@ -3718,7 +3776,7 @@ def main(argv):
             stream.reconfigure(errors="replace")
         except Exception:
             pass
-    args, files, every, test, check, timeout = argv[1:], [], None, False, False, 0
+    args, files, every, test, check, timeout, ping = argv[1:], [], None, False, False, 0, None
     i = 0
     while i < len(args):
         a = args[i]
@@ -3732,6 +3790,12 @@ def main(argv):
         elif a in ("--help", "-h"):
             print(USAGE % __version__)
             return 0
+        elif a == "--ping":
+            i += 1
+            if i >= len(args) or not re.match(r"https?://", args[i]):
+                print("Use it like this: --ping https://hc-ping.com/your-id   (a web address that is told when the job finishes)")
+                return 2
+            ping = args[i]
         elif a == "--env-file":
             i += 1
             if i >= len(args) or not load_env_file(args[i]):
@@ -3761,10 +3825,10 @@ def main(argv):
         return 0 if not args else 2
     try:
         if every is None or check:
-            return run_file(files[0], test, timeout, check)
+            return run_file(files[0], test, timeout, check, ping)
         print("Running every %g minute(s). Press Ctrl+C to stop." % every)
         while True:
-            run_file(files[0], test, timeout)
+            run_file(files[0], test, timeout, False, ping)
             time.sleep(every * 60)
     except KeyboardInterrupt:
         print("\nStopped.")
