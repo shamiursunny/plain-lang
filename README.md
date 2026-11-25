@@ -45,6 +45,8 @@ and `PLAIN_LOG_FORMAT=json` if your log tool wants JSON. A `Dockerfile` and a Gi
 
 Hard-problem results: `CHALLENGES.md` (90 of 90 pass).
 
+How Plain compares with other tools, measured honestly: `COMPARISON.md`.
+
 ## Install
 
 Either use it as a single file:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- **2.4 times faster** on typical cleaning jobs (100,000 rows: 3.8 s to 1.6 s). Dates are read through a cache with fast paths; common text and number checks are quicker. Results are unchanged, proven on 60,000 date strings (one improvement: year 0001 now prints as `0001`, not `1`).
+- `COMPARISON.md`: measured comparison with pandas, including where Plain is weaker.
+- 143 tests.
+
 ## 1.3.1
 
 - **Fix:** whole numbers beyond SQLite's 64-bit range (20-digit IDs) crashed or became inexact when saved to SQLite or used in `sql()`. They are now kept exactly, as text. Found by the 90-challenge suite (`CHALLENGES.md`).

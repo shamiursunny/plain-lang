@@ -12,11 +12,12 @@ Stop runaway jobs:    python plain.py myjob.plain --timeout 600
 
 Only needs Python 3.8 or newer. No installs.
 """
-__version__ = "1.3.1"
+__version__ = "1.4.0"
 
 import calendar
 import csv
 import datetime
+import functools
 import io
 import json
 import math
@@ -102,6 +103,8 @@ def describe(v):
 
 
 def fmt(v, inner=False):
+    if isinstance(v, str) and not inner:
+        return v
     if v is None:
         return "nothing"
     if v is True:
@@ -149,7 +152,7 @@ def cell(v):
         return ""
     if isinstance(v, str):
         s = v.strip()
-        if NUM_CELL.fullmatch(s):
+        if s and (s[0] in "-0123456789") and NUM_CELL.fullmatch(s):
             return norm(float(s)) if "." in s else int(s)
     return v
 
@@ -210,8 +213,23 @@ DATE_FORMATS = [
 ]
 
 
+ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})$")
+US_DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})$")
+
+
+@functools.lru_cache(maxsize=100000)
 def parse_date(text):
     s = re.sub(r"(T|\s+)\d{1,2}:\d{2}.*$", "", text.strip())
+    m = ISO_DATE.match(s) or US_DATE.match(s)  # fast paths, then the full list of formats
+    try:
+        if m and ISO_DATE.match(s):
+            return datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
+        if m:
+            a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            if a <= 12:
+                return datetime.date(y, a, b).isoformat()  # month first, like the format list
+    except ValueError:
+        pass
     for f in DATE_FORMATS:
         try:
             return datetime.datetime.strptime(s, f).strftime("%Y-%m-%d")
@@ -3520,7 +3538,7 @@ class Interpreter:
         if name == "date":
             if a == "" or a is None:
                 return ""
-            d = parse_date(fmt(a))
+            d = parse_date(a if isinstance(a, str) else fmt(a))
             if d is None:
                 self.warnings.append('date "%s"' % fmt(a))
                 return ""
