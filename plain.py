@@ -12,12 +12,14 @@ Stop runaway jobs:    python plain.py myjob.plain --timeout 600
 
 Only needs Python 3.8 or newer. No installs.
 """
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 
 import calendar
 import csv
 import datetime
+import decimal
 import functools
+import http.client
 import io
 import json
 import math
@@ -44,6 +46,7 @@ DATA_WORDS = {
     "load", "from", "save", "keep", "where", "unique", "sort", "by", "down",
     "of", "group", "into", "join", "with", "alert", "send",
 }
+csv.field_size_limit(min(sys.maxsize, 2 ** 31 - 1))  # cells bigger than 128 KB are allowed
 KEYWORDS = CORE_WORDS | DATA_WORDS
 CORE_BUILTINS = {
     "length", "number", "round", "random", "sum", "average", "min", "max",
@@ -162,14 +165,16 @@ def to_number(text):
     negative = False
     if s.startswith("(") and s.endswith(")"):
         negative, s = True, s[1:-1].strip()
-    if re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", s):
+    if re.fullmatch(r"[+-]?\d{1,3}(,\d{3})+(\.\d+)?", s):
         s = s.replace(",", "")
-    if not re.fullmatch(r"-?(?:\d+(?:\.\d+)?|\.\d+)", s):
+    if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?", s):
         return None
+    if re.fullmatch(r"[+-]?\d+", s) and not negative:
+        return int(s)
     n = float(s)
-    if negative:
-        n = -n
-    return norm(n) if ("." in s or negative) else int(s)
+    if not math.isfinite(n):
+        return None
+    return norm(-n if negative else n)
 
 
 def csv_safe(v):
@@ -178,18 +183,43 @@ def csv_safe(v):
     return "'" + t if isinstance(v, str) and t[:1] in ("=", "@") else t
 
 
-def flatten(item, prefix=""):
+def flatten(item, prefix="", depth=0):
     """{"a": {"b": 1}} becomes {"a_b": 1}. Lists inside become JSON text."""
     out = {}
     for k, v in item.items():
         key = prefix + str(k)
         if isinstance(v, dict):
-            out.update(flatten(v, key + "_"))
+            if depth > 200:
+                raise ValueError("the JSON is nested too deeply")
+            out.update(flatten(v, key + "_", depth + 1))
         elif isinstance(v, list):
             out[key] = json.dumps(v, ensure_ascii=False)
         else:
             out[key] = v
     return out
+
+
+def smart_title(text):
+    """Capitalise each word: they're -> They're, o'brien -> O'Brien, mary-jane -> Mary-Jane."""
+    def word(m):
+        w = re.sub(r"[^\W\d_]", lambda x: x.group(0).upper(), m.group(0).lower(), count=1)
+        return re.sub(r"^(\W*[^\W\d_])(['\u2019])([^\W\d_])", lambda x: x.group(1) + x.group(2) + x.group(3).upper(), w)
+    return re.sub(r"[^\s\-]+", word, text)
+
+
+def excel_round(x, places):
+    """Round halves away from zero on the number as written (2.675 -> 2.68, -2.5 -> -3), like Excel."""
+    with decimal.localcontext() as ctx:
+        ctx.prec = 100
+        return norm(float(decimal.Decimal(repr(float(x))).quantize(decimal.Decimal(1).scaleb(-places), rounding=decimal.ROUND_HALF_UP)))
+
+
+def loads_json(text):
+    """JSON where NaN and Infinity (not real JSON) become empty values instead of poisoning totals."""
+    try:
+        return json.loads(text, parse_constant=lambda c: None)
+    except RecursionError:
+        raise ValueError("the JSON is nested too deeply")
 
 
 def clean_header(h, used):
@@ -806,7 +836,9 @@ def write_xlsx(rows, cols, path, sheet="Sheet1"):
             return '<c r="%s" t="b"%s><v>%d</v></c>' % (ref, s, v)
         if is_num(v) and math.isfinite(v) and abs(v) < 10 ** 15:
             return '<c r="%s"%s><v>%s</v></c>' % (ref, s, repr(v))
-        text = ILLEGAL_XML.sub("", fmt(v))[:32767]
+        text = ILLEGAL_XML.sub("", fmt(v))
+        if len(text) > 32767:
+            raise ValueError("a cell is longer than Excel allows (32,767 characters)")
         if text == "":
             return ""
         return '<c r="%s" t="inlineStr"%s><is><t xml:space="preserve">%s</t></is></c>' % (ref, s, xml_escape(text))
@@ -1367,13 +1399,15 @@ def f_seasonal(a, line):
     if any(y <= 0 for y in ys):
         raise PlainError("seasonal needs values above zero.", line)
     ts = [float(t) for t in range(1, len(ys) + 1)]
-    slope, intercept = ols(ts, ys)
-    fitted = [intercept + slope * t for t in ts]
-    if any(f <= 0 for f in fitted):
-        raise PlainError("The trend reaches zero or below, so seasonal cannot be used.", line)
-    idx = [mean_([ys[i] / fitted[i] for i in range(k, len(ys), p)]) for k in range(p)]
-    scale = mean_(idx)
-    idx = [x / scale for x in idx]
+    idx = [1.0] * p
+    for _ in range(8):  # trend of the de-seasoned data, then seasons from the trend, until they agree
+        slope, intercept = ols(ts, [y / idx[i % p] for i, y in enumerate(ys)])
+        fitted = [intercept + slope * t for t in ts]
+        if any(f <= 0 for f in fitted):
+            raise PlainError("The trend reaches zero or below, so seasonal cannot be used.", line)
+        raw = [mean_([ys[i] / fitted[i] for i in range(k, len(ys), p)]) for k in range(p)]
+        scale = mean_(raw)
+        idx = [x / scale for x in raw]
     return [res((intercept + slope * (len(ys) + k)) * idx[(len(ys) + k - 1) % p], line) for k in range(1, n + 1)]
 
 
@@ -2613,7 +2647,7 @@ def f_sql(a, line):
 # ---- JSON, and charts as SVG
 def f_json_parse(a, line):
     try:
-        return json.loads(fmt(a[0]))
+        return loads_json(fmt(a[0]))
     except ValueError:
         raise PlainError("json_parse could not read that text as JSON.", line)
 
@@ -2918,6 +2952,9 @@ class Interpreter:
                 req = urllib.request.Request(url, data=data, headers=headers, method=method)
                 with urllib.request.build_opener(SafeRedirect).open(req, timeout=20) as r:
                     raw = r.read(MAX_DOWNLOAD + 1)
+                    promised = r.headers.get("Content-Length")
+                if promised and promised.isdigit() and len(raw) < int(promised):
+                    raise OSError("the server stopped before sending everything")
                 if len(raw) > MAX_DOWNLOAD:
                     raise PlainError("%s is bigger than 100 MB. Download it first and load the file." % redact_url(url), line)
                 return raw.decode("utf-8-sig", "replace")
@@ -2925,7 +2962,7 @@ class Interpreter:
                 last = "the server answered %d" % e.code
                 if e.code < 500 and e.code != 429:
                     break  # a wrong address or password will not fix itself
-            except (urllib.error.URLError, OSError) as e:
+            except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
                 last = "could not connect (%s)" % getattr(e, "reason", e)
             if attempt < 2:
                 self.log("trying again (%s)" % last)
@@ -2939,7 +2976,7 @@ class Interpreter:
 
     def json_or_text(self, text):
         try:
-            return json.loads(text)
+            return loads_json(text)
         except ValueError:
             return text
 
@@ -3016,7 +3053,7 @@ class Interpreter:
             if not ln.strip():
                 continue
             try:
-                item = json.loads(ln)
+                item = loads_json(ln)
             except ValueError:
                 raise PlainError('Line %d of "%s" is not valid JSON.' % (n, src), line)
             if isinstance(item, dict):
@@ -3067,7 +3104,7 @@ class Interpreter:
 
     def json_rows(self, text, src, line):
         try:
-            data = json.loads(text)
+            data = loads_json(text)
         except ValueError:
             raise PlainError('"%s" is not valid JSON.' % src, line)
         if isinstance(data, dict):
@@ -3079,7 +3116,10 @@ class Interpreter:
         for item in data:
             if isinstance(item, dict):
                 used = set()
-                rows.append({clean_header(k, used): ("" if v is None else v) for k, v in flatten(item).items()})
+                try:
+                    rows.append({clean_header(k, used): ("" if v is None else v) for k, v in flatten(item).items()})
+                except ValueError as e:
+                    raise PlainError('"%s": %s.' % (src, e), line)
             else:
                 rows.append(item)
         return rows
@@ -3461,15 +3501,22 @@ class Interpreter:
         if not (is_num(a) and is_num(b)):
             raise PlainError("I can only do math with numbers, but got %s and %s. "
                              "Blank cells? Try number(x, 0)." % (describe(a), describe(b)), line)
-        if op == "+":
-            return norm(a + b)
-        if op == "-":
-            return norm(a - b)
-        if op == "*":
-            return norm(a * b)
-        if b == 0:
-            raise PlainError("You cannot divide by zero.", line)
-        return norm(a / b) if op == "/" else norm(a % b)
+        try:
+            if op == "+":
+                r = a + b
+            elif op == "-":
+                r = a - b
+            elif op == "*":
+                r = a * b
+            else:
+                if b == 0:
+                    raise PlainError("You cannot divide by zero.", line)
+                r = a / b if op == "/" else a % b
+        except OverflowError:
+            raise PlainError("A number here is too large to work with.", line)
+        if isinstance(r, float) and not math.isfinite(r):
+            raise PlainError("The result is too large to work with.", line)
+        return norm(r)
 
     def call(self, name, vals, line):
         if name in SELF_FUNCS and name not in self.funcs:
@@ -3503,6 +3550,8 @@ class Interpreter:
         for v in items:
             if v == "" or v is None:
                 continue
+            if is_num(v) and isinstance(v, float) and not math.isfinite(v):
+                raise PlainError("%s found a number that is not real (NaN or infinity)." % name, line)
             if not is_num(v):
                 raise PlainError('%s needs numbers, but found %s. Clean it first, '
                                  'for example: set price of sales to number(price, 0)' % (name, fmt(v, True)), line)
@@ -3541,7 +3590,7 @@ class Interpreter:
             if not is_num(places) or places != int(places) or places < 0:
                 raise PlainError("round needs a whole number of decimal places, like round(2.345, 2).", line)
             scale = 10 ** int(places)
-            return norm(math.floor(a * scale + 0.5) / scale)
+            return excel_round(a, int(places))
         if name == "random":
             b = vals[1]
             if not (is_num(a) and is_num(b)) or a != int(a) or b != int(b) or a > b:
@@ -3550,18 +3599,18 @@ class Interpreter:
         if name in ("sum", "average", "min", "max"):
             nums = self.numbers(name, vals, line)
             if name == "sum":
-                return norm(sum(nums))
+                return norm(math.fsum(nums))
             if not nums:
                 raise PlainError("%s needs at least one number, but there are none." % name, line)
             if name == "average":
-                return norm(sum(nums) / len(nums))
+                return norm(math.fsum(nums) / len(nums))
             return min(nums) if name == "min" else max(nums)
         if name in ("trim", "lower", "upper", "title"):
             if not isinstance(a, str):
                 return a
             if name == "trim":
                 return " ".join(a.split())
-            return {"lower": a.lower, "upper": a.upper, "title": a.title}[name]()
+            return smart_title(a) if name == "title" else {"lower": a.lower, "upper": a.upper}[name]()
         if name == "replace":
             if not isinstance(a, str):
                 return a
@@ -3575,7 +3624,7 @@ class Interpreter:
                 return vals[1] in a
             return False
         if name == "digits":
-            return "".join(ch for ch in fmt(a) if ch.isdigit())
+            return "".join(ch for ch in fmt(a) if ch in "0123456789")
         if name == "date":
             if a == "" or a is None:
                 return ""

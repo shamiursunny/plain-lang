@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.6.0
+
+Found by 90 new adversarial problems (`CHALLENGES.md`, round 2). All fixed.
+
+**Bugs fixed**
+- **Truncated web answers**: a server that hung up before sending everything gave partial data silently. It is now an error and is retried.
+- **Excel cells over 32,767 characters** were cut short silently. Now refused with a clear message (CSV, JSON and SQLite keep them whole).
+- **CSV cells over 128 KB** crashed. Now allowed.
+- **Absurdly deep JSON** and **numbers too big for a float** (`1e308 * 10`, huge whole number divided) crashed or produced `inf`. Now a plain message.
+- **`NaN` and `Infinity` in JSON** could poison totals. They now become blank values.
+- **`title()`** wrote `They'Re` and `Don'T`. Now `They're`, `Don't`, `O'Brien`, `Mary-Jane`.
+- **`digits()`** kept digits of other scripts. Now only 0 to 9.
+- **`number()`** now reads `+5`, `1e3` and `1.5E-3` (and still refuses `5%`, `1,5` and `12abc`).
+
+**Behaviour changes (more accurate)**
+- **`round()`** now rounds halves away from zero on the number as written, like Excel: `round(2.675, 2)` is 2.68, `round(1.005, 2)` is 1.01, `round(-2.5)` is -3. Before, 2.675 gave 2.67 and -2.5 gave -2.
+- **`seasonal()`** repeats until trend and seasons agree, so a clean pattern is forecast almost exactly.
+- **`sum()`** and `average()` add with extra precision (a million cents add to exactly 10,000).
+
+- 180 hard problems, 154 tests, 6,244 reference comparisons.
+
 ## 1.5.0
 
 Operations features for real scheduled jobs. Everything before still works.

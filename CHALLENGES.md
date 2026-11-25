@@ -125,3 +125,125 @@
 8. a number or text is refused where true/false is needed
 9. quotes inside text, empty text and text joins
 10. division by zero, unknown names and wrong argument counts all give plain messages
+
+# Round 2: 90 harder, adversarial problems
+
+`python tests/challenge_suite_2.py`. **90 of 90 pass** (after the fixes listed in the changelog for 1.6.0). Round 2 was written to break things: awkward files, boundary cases, hostile servers and numeric extremes.
+
+
+## Data cleaning
+
+1. Windows line endings, BOM and trailing blank lines
+2. RFC 4180: quoted newlines, commas and doubled quotes
+3. rows with too few or too many cells never crash or shift columns
+4. header-only and empty files give empty tables that save and reload
+5. blank and repeated headers get distinct usable names
+6. number(): +5, 1e3, 1.5E-3 read; 5% and 1,5 refused, never guessed
+7. two-digit years and day/month order that is only possible one way
+8. trim collapses tabs, newlines and non-breaking spaces
+9. title() handles they're, O'Brien, don't, hyphens
+10. digits() keeps only 0-9, not other scripts' digits
+
+## Finance and FP&A
+
+1. IRR with two valid answers returns the lower one, and it is a true root
+2. IRR with no solution says so
+3. NPV at 0% is the sum, at -50% works, at -100% is refused
+4. XNPV with dates out of order equals the formula
+5. 0% loan: equal payments, zero interest; fractional periods refused
+6. allocate: refunds, 50 billion, one weight; bad weights refused
+7. rounding like Excel: 2.675 -> 2.68, 1.005 -> 1.01, -2.5 -> -3, 0.5 -> 1
+8. CAGR of a decline: 200 to 100 in 5 years is -12.94%
+9. a million cent amounts add to exactly 10,000
+10. pmt at 0% and at an extreme rate
+
+## Quant and risk
+
+1. options at extremes: tiny time, tiny volatility, deep in/out of the money
+2. implied vol refuses a price below intrinsic value
+3. put-call parity for 10 years at 20% interest
+4. 99.9% VaR on 1,000 returns equals the exact percentile
+5. drawdown: rising prices 0, falling to zero -100%
+6. Sharpe: negative for losing strategy; constant returns refused
+7. constant series give a message, not NaN (correlation, beta)
+8. log returns of zero or negative prices are blank, not errors or NaN
+9. normal(): zero spread is exact; same seed same draws, different seed different
+10. Greeks keep their signs and bounds across 300 random options
+
+## Statistics
+
+1. Welch t-test with a tiny p-value (about 1e-40) keeps 6 digits
+2. percentile edges: 0, 100, one value, two values
+3. chi-square on a 3x4 table matches scipy
+4. 99.9% confidence interval on 3 values (heavy tails) matches scipy
+5. skew and kurtosis on the smallest allowed samples; constant data refused
+6. regression stays exact with values near a billion
+7. median with duplicates, even and odd counts, blanks
+8. 100,000-point correlation is exactly 1 for y = x + constant, and fast
+9. A/B test with zero conversions in one arm; all-success refused
+10. constant data in histogram and a single-row describe do not crash
+
+## Forecasting and time
+
+1. trend with 2 points is exact; 1 point refused
+2. seasonal needs two full seasons: 2p works, 2p-1 refused
+3. seasonal on noiseless monthly data is within 5% for a full year
+4. rolling_std window equal to the data, and bigger than the data
+5. ema with span 1 is the series itself
+6. percent change after a zero is blank; after a negative is computed
+7. add_months across leap days and negatives
+8. days between: negative, zero, over a century
+9. the same day written five ways gives the same period
+10. compound with -50% halves each period; -100% refused
+
+## Data engineering
+
+1. 300,000 rows: group and join are exact and finish in under 25 seconds
+2. join with repeated keys on the right: first match, no extra rows
+3. unique over several columns with blanks
+4. sorting is stable: ties keep their original order
+5. SQLite column mixing numbers and text: no crash, no value changed
+6. Excel limits are reported, never silently truncated (cell length, column count)
+7. JSON nested 5,000 levels deep gives a message, not a crash
+8. six jobs started at once: one runs, the others are told to wait
+9. saving onto a folder name is a clear error and leaves nothing behind
+10. a 1 MB text cell survives CSV, JSON, JSON lines and SQLite exactly
+
+## Machine learning
+
+1. 5 classes: tree, forest and k-nearest all above 97%; confusion counts add to n
+2. 1% positives: the baseline has 99% accuracy and F1 of 0 (so accuracy alone must not be trusted)
+3. perfectly repeated columns are refused with advice
+4. separable classes: refused with advice, then solved with a penalty
+5. constant features and fewer distinct points than groups do not crash
+6. a target with one value: a tree predicts it, logistic refuses
+7. R-squared against constant actuals is refused; perfect guesses give RMSE 0
+8. predicting with a missing or blank column names the column
+9. split_data with duplicate rows: sizes add up, same seed same split
+10. leave-one-out cross-validation works, too many folds refused, results repeat
+
+## APIs and reliability
+
+1. a server that hangs up mid-answer gives a plain message, never a traceback
+2. 429 Too Many Requests is retried and then succeeds
+3. a redirect loop ends with a message
+4. NaN inside JSON becomes a blank, so it cannot poison a total
+5. a password inside the address is never shown in the error
+6. a reply in Latin-1 is read without a crash
+7. a reply with a byte-order mark and a 20-digit number stays exact
+8. emoji and accents arrive exactly in a posted message
+9. the alert address being down does not hide the real error
+10. an empty reply (204) is an empty value, not a crash
+
+## Language core
+
+1. recursion: depth 250 works, depth 400 stops with a message
+2. a 5,000-line program loads and runs in under 5 seconds
+3. # inside text and a comment after text
+4. accented names give a message, not a crash
+5. tab indentation works; a bad dedent is explained
+6. numbers too big for a float: a message, not inf or a crash
+7. booleans and numbers are never silently equal
+8. a variable may share a name with a function
+9. changing a list inside a loop over it terminates
+10. 20 nested function calls and a loop of 100,000 steps stay exact

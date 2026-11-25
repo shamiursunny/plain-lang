@@ -1298,5 +1298,57 @@ class TestOperations(Base):
         self.fails('load t from "b.parquet"', "binary file", 1)
 
 
+class TestRegressions(Base):
+    """Every bug found by the hard-problem suites stays fixed."""
+    def val(self, expr, **names):
+        it = plain.Interpreter("set r to " + expr, write=lambda x: None, base_dir=self.dir, logger=lambda m: None)
+        it.globals.vars.update(names)
+        it.run()
+        return it.globals.vars["r"]
+
+    def test_text_and_number_cleaning(self):
+        self.assertEqual([self.val("title(t)", t=t) for t in ("they're", "o'brien", "DON'T", "mary-jane smith")], ["They're", "O'Brien", "Don't", "Mary-Jane Smith"])
+        self.assertEqual(self.val("digits(t)", t="\u0661\u0662 456"), "456")
+        self.assertEqual((self.val("number(t)", t="+5"), self.val("number(t)", t="1e3"), self.val("number(t)", t="1.5E-3")), (5, 1000, 0.0015))
+        self.assertEqual([self.val("number(t, -1)", t=t) for t in ("5%", "1,5", "--5")], [-1, -1, -1])
+
+    def test_rounding_matches_excel(self):
+        for x, p, w in ((2.675, 2, 2.68), (1.005, 2, 1.01), (-2.5, 0, -3), (2.5, 0, 3), (-1.005, 2, -1.01)):
+            self.assertEqual(self.val("round(%r, %d)" % (x, p)), w)
+        self.assertEqual(self.val("sum(a)", a=[0.01] * 100000), 1000)
+
+    def test_numbers_that_do_not_fit_give_messages(self):
+        self.fails("show 1e308 * 10", "too large", 1)
+        self.fails("set x to 1\nrepeat 400 times\n    set x to x * 10\nshow x / 3", "too large", 4)
+
+    def run_with(self, src, **names):
+        it = plain.Interpreter(src, write=lambda x: None, base_dir=self.dir, logger=lambda m: None)
+        it.globals.vars.update(names)
+        it.run()
+        return it.globals.vars
+
+    def test_big_cells_and_deep_json(self):
+        big = self.val('table(["a"], [s])', s="x" * 200000)
+        self.assertEqual(self.run_with('save t to "o.csv"\nload u from "o.csv"', t=big)["u"][0]["a"], "x" * 200000)
+        with self.assertRaises(plain.PlainError) as cm:
+            self.run_with('save t to "o.xlsx"', t=self.val('table(["a"], [s])', s="y" * 40000))
+        self.assertIn("32,767", cm.exception.message)
+        self.write("d.json", '{"a":' * 5000 + "1" + "}" * 5000)
+        with self.assertRaises(plain.PlainError):
+            self.run_with('load t from "d.json"')
+
+    def test_json_nan_becomes_blank_and_short_answers_are_errors(self):
+        self.assertEqual(self.val('sum(v of json_parse(t))', t='{"v": [1, NaN, 3]}'), 4)
+        s = Server(lambda m, p, n: (200, {"Content-Length": "100"}, b"abc"))
+        self.addCleanup(s.stop)
+        self.fails('set r to fetch("%s/x")' % s.url, "stopped before sending everything", 1)
+
+    def test_seasonal_is_nearly_exact_on_a_clean_pattern(self):
+        season = [0.8, 0.85, 0.95, 1, 1.05, 1.1, 1.0, 0.95, 1.05, 1.15, 1.25, 1.4]
+        f = lambda t: (1000 + 20 * t) * season[(t - 1) % 12]
+        got = self.val("seasonal(a, 12, 12)", a=[f(t) for t in range(1, 37)])
+        self.assertLess(max(abs(g - f(t)) / f(t) for g, t in zip(got, range(37, 49))), 1e-6)
+
+
 if __name__ == "__main__":
     unittest.main()

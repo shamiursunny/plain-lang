@@ -72,7 +72,7 @@ Variables made at the top are global. A function can read global names but `set`
 |---|---|
 | `length(x)` | items in a list or table, letters in text |
 | `number(x)` / `number(x, fallback)` | text to number. Understands `$1,200.50`, `(50)` as -50. `fallback` is used when unreadable |
-| `round(x)` / `round(x, places)` | rounds halves up |
+| `round(x)` / `round(x, places)` | rounds halves away from zero on the number as written, like Excel (2.675 to 2 places is 2.68) |
 | `random(a, b)` | whole number from a to b |
 | `sum(list)`, `average(list)`, `min(...)`, `max(...)` | blanks are skipped, text is an error |
 | `trim(t)`, `lower(t)`, `upper(t)`, `title(t)` | text cleanup. `trim` also collapses inner spaces. Non-text is returned unchanged |
