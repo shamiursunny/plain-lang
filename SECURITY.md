@@ -15,6 +15,8 @@ Built in:
 - Text that starts with `=` or `@` is defused in CSV files so Excel cannot run it as a formula.
 - Files are written completely before they replace the old one. One run per job at a time.
 
+Safe modes for programs you did not write or fully trust: `--sandbox --offline --read-only --memory 2000 --timeout 900`. With these a program can only read files in its own folder, cannot reach the network, cannot save anything and cannot use unlimited memory or time. Logs and the lock file are still written. Safe modes reduce risk; they are not a replacement for running untrusted code in a container or virtual machine (a `Dockerfile` is included).
+
 Your responsibility:
 - Keep secrets in environment variables or an `--env-file` that is **not** in version control. Never write them in a program.
 - Limit what the account running the job can read and write.

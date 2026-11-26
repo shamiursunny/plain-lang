@@ -39,7 +39,7 @@ No tool can promise 100% accurate predictions. Plain guarantees correct calculat
 
 ## Production checklist
 
-Read `SECURITY.md` (what is protected and what is your job), `ACCURACY.md` (what was measured) and `RELEASING.md`. In short:
+Read `OPERATIONS.md` (runbook), `SECURITY.md` (what is protected and what is your job), `ACCURACY.md` (what was measured) and `RELEASING.md`. In short:
 `--check`, then `--test`, then a real run on a copy of the data; secrets in the environment or `--env-file`; `alert` near the top; `--ping` to a monitor; `--timeout`; `remembered`/`remember` for load-only-new-rows jobs; a scheduler;
 and `PLAIN_LOG_FORMAT=json` if your log tool wants JSON. A `Dockerfile` and a GitHub release workflow are included (not run by the author).
 
@@ -78,6 +78,8 @@ python ../plain.py clean_customers.plain
 | `plain job.plain --test` | Run it but send nothing (`send` and `alert` only print) |
 | `plain job.plain --every 30` | Run again every 30 minutes, and keep going after a failure |
 | `plain job.plain --timeout 600` | Stop the job if it runs longer than 600 seconds |
+| `plain job.plain --sandbox` / `--offline` / `--read-only` | Safe modes: files only in the job's folder / no web / no saving |
+| `plain job.plain --memory 2000` | Stop if the job needs more than 2000 MB (Linux and Mac) |
 | `plain job.plain --ping https://...` | Tell a monitor each time the job finishes (detects a job that never runs) |
 | `plain job.plain --env-file secrets.env` | Load `NAME=value` secrets from a file (keep it out of Git) |
 | `plain --version` | Show the version |

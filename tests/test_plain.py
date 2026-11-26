@@ -935,9 +935,9 @@ class TestDataScience(Base):
                        'group by o.region order by total desc", "o", orders, "c", cust)', orders=orders, cust=cust)
         self.assertEqual(out, [{"region": "W", "total": 12.5, "boss": "Ann"}, {"region": "E", "total": 5, "boss": "Bob"}])
         self.assertEqual(self.val('sql("select count(*) as n from o", "o", orders)', orders=orders), [{"n": 3}])
-        self.fails('show sql("selct 1")', "The SQL did not work", 1)
+        self.fails('show sql("select nonsense from nowhere")', "The SQL did not work", 1)
         self.fails('show sql("select 1", "bad name", table(["a"], [1]))', "plain words", 1)
-        self.fails('show sql("attach database \'x.db\' as x")', "did not work", 1)
+        self.fails('show sql("attach database \'x.db\' as x")', "Only SELECT", 1)
 
     def test_sqlite_files(self):
         self.write("o.csv", "id,amount,note\n1,10,a\n2,,b\n")
@@ -947,7 +947,7 @@ class TestDataScience(Base):
         self.assertEqual(self.it.globals.vars["big"], [{"id": 1, "double": 20}])
         self.fails('load x from "w.db"', "Say which table", 1)
         self.fails('load x from "w.db#nope"', "database could not be read", 1)
-        self.fails('load x from "w.db" with "drop table orders"', "database could not be read", 1)
+        self.fails('load x from "w.db" with "drop table orders"', "Only SELECT", 1)
         self.fails('load x from "missing.db#t"', "cannot open", 1)
         self.fails('save table(["a"], [1]) to "w.db"', "Name the table", 1)
 

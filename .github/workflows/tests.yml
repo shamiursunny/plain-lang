@@ -28,4 +28,5 @@ jobs:
       - run: python tests/accuracy_audit.py
       - run: python tests/challenge_suite.py
       - run: python tests/challenge_suite_2.py
+      - run: python tests/challenge_suite_3.py
       - run: python tests/validate_ml_stats.py

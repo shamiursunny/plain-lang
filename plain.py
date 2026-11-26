@@ -12,7 +12,7 @@ Stop runaway jobs:    python plain.py myjob.plain --timeout 600
 
 Only needs Python 3.8 or newer. No installs.
 """
-__version__ = "1.6.0"
+__version__ = "1.7.0"
 
 import calendar
 import csv
@@ -155,12 +155,14 @@ def cell(v):
         return ""
     if isinstance(v, str):
         s = v.strip()
-        if s and (s[0] in "-0123456789") and NUM_CELL.fullmatch(s):
+        if s and len(s) < 4000 and (s[0] in "-0123456789") and NUM_CELL.fullmatch(s):
             return norm(float(s)) if "." in s else int(s)
     return v
 
 
 def to_number(text):
+    if len(text) > 4000:
+        return None
     s = re.sub(r"[$\u20ac\u00a3\u00a5]", "", text).strip()
     negative = False
     if s.startswith("(") and s.endswith(")"):
@@ -298,6 +300,8 @@ def tokenize(text, line):
         pos = m.end()
         num, string, word, sym = m.groups()
         if num is not None:
+            if len(num) > 4000:
+                raise PlainError("This number has too many digits.", line)
             tokens.append(("num", float(num) if re.search(r"[.eE]", num) else int(num)))
         elif string is not None:
             tokens.append(("text", string.replace('""', '"')))
@@ -310,6 +314,8 @@ def tokenize(text, line):
 
 def load_lines(source):
     out = []
+    if source.count("(") + source.count("[") > 20000 and max(len(ln) for ln in source.splitlines() or [""]) > 20000:
+        raise PlainError("A line in this program is far too long and deeply nested.")
     for no, raw in enumerate(source.splitlines(), 1):
         raw = strip_comment(raw.replace("\t", "    "))
         if raw.strip() == "":
@@ -2626,7 +2632,16 @@ def sql_rows(cur):
     return [dict(zip(keys, ["" if v is None else v for v in row])) for row in cur.fetchall()]
 
 
+def check_select(query, line):
+    """sql() and database loads are for reading: one SELECT or WITH query, nothing that writes or changes settings."""
+    q = re.sub(r"(--[^\n]*\n|/\*.*?\*/)", " ", str(query) + "\n", flags=re.S).strip()
+    if not re.match(r"(select|with)\b", q, re.I) or re.search(r"\b(vacuum|pragma|attach|detach|load_extension)\b", q, re.I):
+        raise PlainError("Only SELECT queries are allowed here.", line)
+
+
 def f_sql(a, line):
+    if isinstance(a[0], str):
+        check_select(a[0], line)
     if not isinstance(a[0], str):
         raise PlainError('sql needs the query in quotes first: sql("select region, sum(amount) from o group by region", "o", orders)', line)
     rest = a[1:]
@@ -2800,10 +2815,12 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
 
 class Interpreter:
     def __init__(self, source, read=input, write=print, base_dir=".", logger=None,
-                 test=False, retry_wait=1.0, timeout=0, state_path=None):
+                 test=False, retry_wait=1.0, timeout=0, state_path=None,
+                 sandbox=False, offline=False, read_only=False):
         self.read, self.write = read, write
         self.limit, self.deadline, self.steps = timeout, None, 0
         self.state_path, self.state = state_path, {}
+        self.sandbox, self.offline, self.read_only = sandbox, offline, read_only
         if sys.getrecursionlimit() < 8000:
             sys.setrecursionlimit(8000)
         self.base_dir, self.test, self.retry_wait = base_dir, test, retry_wait
@@ -2813,7 +2830,10 @@ class Interpreter:
         lines = load_lines(source)
         if lines and lines[0][0] != 0:
             raise PlainError("The first line should not be indented.", lines[0][2])
-        self.program = parse_block(lines, 0, 0)[0] if lines else []
+        try:
+            self.program = parse_block(lines, 0, 0)[0] if lines else []
+        except RecursionError:
+            raise PlainError("This program is nested too deeply to read.")
         for s in self.program:  # functions can be used before they are defined
             if s[0] == "def":
                 if s[1] in self.funcs:
@@ -2852,6 +2872,8 @@ class Interpreter:
             json.dumps(value)
         except (TypeError, ValueError):
             raise PlainError("remember can keep numbers, text, lists and rows.", line)
+        if self.read_only:
+            raise PlainError("This job may not save files (--read-only).", line)
         self.state[name] = value
         if self.test or not self.state_path:
             self.log("[test] would remember %s" % name if self.test else "remembered %s (this run only)" % name)
@@ -2901,9 +2923,15 @@ class Interpreter:
     def path(self, p, line):
         if not isinstance(p, str) or not p:
             raise PlainError("I need a file name or web address in quotes here.", line)
-        if re.match(r"https?://", p) or os.path.isabs(p):
+        if re.match(r"https?://", p):
             return p
-        return os.path.join(self.base_dir, p)
+        full = p if os.path.isabs(p) else os.path.join(self.base_dir, p)
+        if self.sandbox:  # files only inside the program's own folder, symbolic links included
+            root = os.path.normcase(os.path.realpath(self.base_dir))
+            real = os.path.normcase(os.path.realpath(full.split("#")[0]))
+            if real != root and not real.startswith(root + os.sep):
+                raise PlainError("This job may only use files inside its own folder (--sandbox).", line)
+        return full
 
     def table(self, scope, name, line):
         t = scope.get(name, line)
@@ -2939,6 +2967,8 @@ class Interpreter:
             raise PlainError("%s (row %d of %s)" % (e.message, n, name), e.line)
 
     def http(self, method, url, body, auth, line):
+        if self.offline:
+            raise PlainError("Web access is turned off for this job (--offline).", line)
         headers = {"User-Agent": "Plain/" + __version__}
         if auth:
             headers["Authorization"] = str(auth)
@@ -3017,6 +3047,7 @@ class Interpreter:
             query = 'SELECT * FROM "%s"' % sql_ident(table, line)
         if not isinstance(query, str):
             raise PlainError("The query must be text in quotes.", line)
+        check_select(query, line)
         try:
             con = sqlite3.connect(pathlib.Path(file).resolve().as_uri() + "?mode=ro", uri=True)  # read only
             try:
@@ -3151,6 +3182,8 @@ class Interpreter:
         return rows
 
     def write_table(self, value, path, line):
+        if self.read_only:
+            raise PlainError("This job may not save files (--read-only).", line)
         full, sheet = split_sheet(self.path(path, line))
         db = re.match(r"(.+\.(?:db|sqlite3?))(?:#(.+))?$", full, re.I)
         if db:
@@ -3247,7 +3280,7 @@ class Interpreter:
             except EOFError:
                 text = ""
             text = text.strip()
-            if re.fullmatch(r"-?\d+(\.\d+)?", text):
+            if len(text) < 4000 and re.fullmatch(r"-?\d+(\.\d+)?", text):
                 text = norm(float(text)) if "." in text else int(text)
             scope.vars[s[1]] = text
         elif kind == "add":
@@ -3655,10 +3688,22 @@ class Interpreter:
 
 
 # ------------------------------------------------------------------ main
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+DEBUG = False
+
+
+def safe_print(text):
+    """On a screen, data must not be able to send terminal commands (escape codes)."""
+    if sys.stdout.isatty():
+        text = CONTROL.sub("?", text)
+    print(text)
+
+
 def make_logger(log_path):
     as_json = os.environ.get("PLAIN_LOG_FORMAT", "").lower() == "json"
 
     def log(msg):
+        msg = re.sub(r"[\r\n\x00-\x08\x0b-\x1f\x7f]+", " ", str(msg))  # data can never forge a log line
         if as_json:  # one JSON object per line, for log tools such as Datadog, Loki or CloudWatch
             line = json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "job": os.path.basename(log_path or ""),
                                "level": "error" if msg.startswith("FAILED") else "info", "message": msg}, ensure_ascii=False)
@@ -3691,6 +3736,11 @@ Use:  plain myjob.plain                 run a job
       plain myjob.plain --timeout 600   stop it if it runs longer than 600 seconds
       plain myjob.plain --env-file secrets.env   load secrets from a file (keep it out of Git)
       plain myjob.plain --ping https://...   tell a monitor each time the job finishes
+      plain myjob.plain --sandbox       only use files inside the job's own folder
+      plain myjob.plain --offline       no web access at all
+      plain myjob.plain --read-only     never save files
+      plain myjob.plain --memory 2000   stop if it needs more than 2000 MB (Linux and Mac)
+      plain myjob.plain --debug         show technical details if something unexpected happens
       plain --version
 
 (If you did not install it, use: python plain.py myjob.plain)
@@ -3736,7 +3786,7 @@ def send_ping(url, log):
     log("could not reach the ping address " + redact_url(url))
 
 
-def run_file(path, test=False, timeout=0, check=False, ping=None):
+def run_file(path, test=False, timeout=0, check=False, ping=None, **opts):
     """Runs one program once. Returns 0 on success, 1 on failure, 3 if skipped."""
     try:
         with open(path, encoding="utf-8-sig") as f:
@@ -3751,8 +3801,8 @@ def run_file(path, test=False, timeout=0, check=False, ping=None):
     it = None
     locked = False
     try:
-        it = Interpreter(source, base_dir=os.path.dirname(os.path.abspath(path)),
-                         logger=log, test=test, timeout=timeout, state_path=base + ".state.json")
+        it = Interpreter(source, write=safe_print, base_dir=os.path.dirname(os.path.abspath(path)),
+                         logger=log, test=test, timeout=timeout, state_path=base + ".state.json", **opts)
         if check:
             print("OK: %s has %d top-level statements and no mistakes I can find." % (path, len(it.program)))
             return 0
@@ -3764,7 +3814,7 @@ def run_file(path, test=False, timeout=0, check=False, ping=None):
             log("TEST MODE: nothing will be sent")
         it.run()
         log("finished in %.1f seconds" % (time.time() - started))
-        if ping and not test:
+        if ping and not test and not opts.get("offline"):
             send_ping(ping, log)
         return 0
     except PlainError as e:
@@ -3784,7 +3834,10 @@ def run_file(path, test=False, timeout=0, check=False, ping=None):
     except MemoryError:
         print("\nOops! The data is too big for this computer's memory.", file=sys.stderr)
         return 1
-    except Exception as e:  # never show a scary traceback to a beginner
+    except Exception as e:  # never show a scary traceback to a beginner (use --debug to see it)
+        if DEBUG:
+            import traceback
+            traceback.print_exc()
         print("\nOops! Something unexpected went wrong: %s: %s" % (type(e).__name__, e), file=sys.stderr)
         log("FAILED unexpectedly: %s: %s" % (type(e).__name__, e))
         if it:
@@ -3825,7 +3878,8 @@ def main(argv):
             stream.reconfigure(errors="replace")
         except Exception:
             pass
-    args, files, every, test, check, timeout, ping = argv[1:], [], None, False, False, 0, None
+    global DEBUG
+    args, files, every, test, check, timeout, ping, opts = argv[1:], [], None, False, False, 0, None, {}
     i = 0
     while i < len(args):
         a = args[i]
@@ -3839,6 +3893,21 @@ def main(argv):
         elif a in ("--help", "-h"):
             print(USAGE % __version__)
             return 0
+        elif a in ("--sandbox", "--offline", "--read-only"):
+            opts[a[2:].replace("-", "_")] = True
+        elif a == "--debug":
+            DEBUG = True
+        elif a == "--memory":
+            i += 1
+            try:
+                import resource
+                limit = int(float(args[i]) * 1024 * 1024)
+                resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+            except (IndexError, ValueError):
+                print("Use it like this: --memory 2000   (megabytes)")
+                return 2
+            except (ImportError, OSError):
+                print("--memory is not supported on this system, so it is ignored.")
         elif a == "--ping":
             i += 1
             if i >= len(args) or not re.match(r"https?://", args[i]):
@@ -3874,10 +3943,10 @@ def main(argv):
         return 0 if not args else 2
     try:
         if every is None or check:
-            return run_file(files[0], test, timeout, check, ping)
+            return run_file(files[0], test, timeout, check, ping, **opts)
         print("Running every %g minute(s). Press Ctrl+C to stop." % every)
         while True:
-            run_file(files[0], test, timeout, False, ping)
+            run_file(files[0], test, timeout, False, ping, **opts)
             time.sleep(every * 60)
     except KeyboardInterrupt:
         print("\nStopped.")

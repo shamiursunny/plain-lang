@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.7.0
+
+Stability and safety. Everything before still works.
+
+**Safe modes for running jobs you do not fully trust**
+- `--sandbox`: files only inside the job's own folder (`..`, absolute paths and symbolic links out of it are refused).
+- `--offline`: no web access of any kind. `--read-only`: no saving files or remembered values.
+- `--memory MB`: stop with a message if the job needs more memory (Linux and Mac).
+- `--debug`: show technical details when something unexpected happens.
+
+**Hardening**
+- `sql()` and database loads accept only `SELECT` / `WITH` queries (`VACUUM INTO`, `PRAGMA`, `ATTACH` and writes are refused).
+- Numbers with thousands of digits no longer crash (CSV, JSON, code, `ask`). Absurdly nested programs give a message.
+- Data can no longer forge lines in the log, or send escape codes to a terminal.
+
+**Tests**: round 3 (`tests/challenge_suite_3.py`, 21 checks): 3,000 random whole-number expressions and 1,500 true/false expressions equal Python, 3,000 garbage programs and 5,000 garbage strings never crash, adversarial 300,000-character strings are fast, random unicode survives five file formats, a job killed with SIGKILL mid-write leaves the old file intact, and the safe modes cannot be escaped.
+- New `OPERATIONS.md` runbook.
+
 ## 1.6.0
 
 Found by 90 new adversarial problems (`CHALLENGES.md`, round 2). All fixed.

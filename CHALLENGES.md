@@ -247,3 +247,38 @@
 8. a variable may share a name with a function
 9. changing a list inside a loop over it terminates
 10. 20 nested function calls and a loop of 100,000 steps stay exact
+
+# Round 3: stability and safety (21 checks)
+
+`python tests/challenge_suite_3.py`. **21 of 21 pass.** Random testing (thousands of random programs, expressions and strings), crash recovery (killing a job mid-write) and hostile input.
+
+
+## Random testing
+
+1. 3,000 random whole-number expressions equal Python exactly; 1,000 divisions agree
+2. 1,500 random true/false expressions equal Python
+3. 3,000 garbage programs end in a plain message, never a crash
+4. 5,000 random strings through date, number, trim, title, digits never crash
+5. 300,000-character adversarial strings are processed in under a second each (no regex slowdown)
+6. random unicode text survives CSV, Excel, JSON, JSON lines and SQLite (20 random tables)
+7. 300 random messy tables: group, sort and unique follow the documented rules
+
+## Crashes and recovery
+
+1. killing a job (SIGKILL) while it is writing never damages the existing file
+2. after a killed run, the stale lock is ignored once it is old; a fresh job runs fine
+3. Ctrl+C style interrupt stops cleanly: exit code 130 or 1, lock removed, no traceback
+4. a state file damaged by a crash is ignored, not fatal
+5. memory limit: a job that eats memory stops with a message
+
+## Safe modes and hostile input
+
+1. --sandbox: .., absolute paths and symbolic links out of the folder are blocked; inside works
+2. --offline blocks every kind of web access
+3. --read-only allows reading and blocks saving and remembering
+4. the same flags work from the command line, and all three together
+5. sql(): VACUUM INTO, PRAGMA, ATTACH and writes are refused and create no files
+6. 5,000-digit numbers in CSV, JSON, code and ask() do not crash
+7. 20,000 nested brackets give a message, not a crash
+8. data cannot forge log lines or change what a terminal does
+9. --debug shows the technical trace; without it the user sees a short message
