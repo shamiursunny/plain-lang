@@ -1,0 +1,41 @@
+Ticket ID,Message,Category
+5000,Refund request for the damaged item,refund
+5001,"Please refund my order, it never arrived",refund
+5002,"Please refund my order, it never arrived Order: A-102, email: user2@example.com",refund
+5003,"What are your opening hours? Order: A-103, email: user3@example.com",other
+5004,"Money back please, wrong size Order: A-104, email: user4@example.com",refund
+5005,Error bug after the last update,bug
+5006,"The app crashes when I open settings, a bug Order: A-106, email: user6@example.com",bug
+5007,Refund request for the damaged item,refund
+5008,Error bug after the last update,bug
+5009,"Can I change my delivery address? Order: A-109, email: user9@example.com",other
+5010,"Money back please, wrong size",refund
+5011,"The app crashes when I open settings, a bug",bug
+5012,Login bug: the button does nothing,bug
+5013,Login bug: the button does nothing,bug
+5014,I was charged twice and want a refund,refund
+5015,"Money back please, wrong size",refund
+5016,"Money back please, wrong size",refund
+5017,Found a bug in the export screen,bug
+5018,"Login bug: the button does nothing Order: A-118, email: user18@example.com",bug
+5019,Do you have a gift card option?,other
+5020,Found a bug in the export screen,bug
+5021,"Login bug: the button does nothing Order: A-121, email: user21@example.com",bug
+5022,Found a bug in the export screen,bug
+5023,"Please refund my order, it never arrived Order: A-123, email: user23@example.com",refund
+5024,"Refund request for the damaged item Order: A-124, email: user24@example.com",refund
+5025,"The app crashes when I open settings, a bug Order: A-125, email: user25@example.com",bug
+5026,Found a bug in the export screen,bug
+5027,Login bug: the button does nothing,bug
+5028,"Please refund my order, it never arrived",refund
+5029,"Please refund my order, it never arrived",refund
+5030,"Refund request for the damaged item Order: A-130, email: user30@example.com",refund
+5031,Found a bug in the export screen,bug
+5032,"Thanks, great service",other
+5033,"Money back please, wrong size",refund
+5034,"Error bug after the last update Order: A-134, email: user34@example.com",bug
+5035,Refund request for the damaged item,refund
+5036,I was charged twice and want a refund,refund
+5037,"Can I change my delivery address? Order: A-137, email: user37@example.com",other
+5038,"Thanks, great service",other
+5039,"Do you have a gift card option? Order: A-139, email: user39@example.com",other

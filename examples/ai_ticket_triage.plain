@@ -1,0 +1,33 @@
+# Sort support tickets with an AI model, with guardrails, and measure how good it is.
+#
+# Set up (once): choose ONE provider and keep keys out of the program
+#   PLAIN_AI_PROVIDER=anthropic   PLAIN_AI_KEY=...   PLAIN_AI_MODEL=<model name>
+#   PLAIN_AI_PROVIDER=openai      PLAIN_AI_KEY=...   PLAIN_AI_MODEL=<model name>
+#   PLAIN_AI_PROVIDER=local       PLAIN_AI_MODEL=<model name>      (a local model such as Ollama; nothing leaves your computer)
+#   PLAIN_AI_PROVIDER=mock        (a FAKE model for trying the program; its answers are not real)
+# Try first with --test (nothing is sent), then a small --ai-limit, then the real run.
+# The sample tickets are made up.
+
+load tickets from "tickets.csv"
+set labels to ["refund", "bug", "other"]
+
+# 1. The model may only answer with one of your labels. Anything unclear stays blank for a person.
+set guess of tickets to classify_text(message, labels, "Support tickets for an online shop.")
+
+# 2. Pull out details. Values that are not really in the message are removed, never guessed.
+#    (The second call for the same message is answered from the cache, so it costs nothing.)
+set order of tickets to order of extract_fields(message, ["order", "email"], "Copy the order number and the customer's email exactly.")
+set email of tickets to email of extract_fields(message, ["order", "email"], "Copy the order number and the customer's email exactly.")
+
+# 3. Measure it against the labels you already have (do this before trusting it on new data)
+set checked to tickets
+keep checked where guess != ""
+show "Tickets sorted:", length(checked), "of", length(tickets), " left for a person:", length(tickets) - length(checked)
+show "Accuracy on the sorted tickets:", percent(accuracy(category of checked, guess of checked), 1)
+show confusion(category of checked, guess of checked)
+
+# 4. Send blanks and anything doubtful to a review queue
+set review to tickets
+keep review where guess = ""
+save review to "needs_review.csv"
+save tickets to "triaged.xlsx#Tickets"

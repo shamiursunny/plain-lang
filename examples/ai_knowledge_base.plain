@@ -1,0 +1,21 @@
+# Answer questions from your own help articles. Search works with NO AI at all;
+# the AI step only writes the answer, and Plain checks that it cites real sources.
+# Set the provider as described in ai_ticket_triage.plain (PLAIN_AI_PROVIDER=mock to try it).
+
+load articles from "help_articles.csv"
+
+# Search only (offline, deterministic): the best matching articles for a question
+show search_text(articles, "text", "how long do refunds take", 3)
+
+# Answers built only from the matching articles
+set questions to ["how long do refunds take", "can I change my delivery address", "do you sell airline tickets"]
+repeat each q in questions
+    set r to answer_from(articles, "text", q)
+    show q
+    show "  answer:", answer of r
+    show "  found:", found of r, " cited sources:", cited of r, " grounded:", grounded of r
+    if not grounded of r
+        show "  -> send to a person (no answer found, or the citation could not be checked)"
+
+# Before sending customer text to any model, mask personal details:
+show redact("Contact ann@example.com or +1 (555) 123-4567 about card 4242 4242 4242 4242")

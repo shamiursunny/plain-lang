@@ -47,6 +47,10 @@ Hard-problem results: `CHALLENGES.md` (180 of 180 pass, in two rounds).
 
 How Plain compares with other tools, measured honestly: `COMPARISON.md`.
 
+## AI engineering (optional, off by default)
+
+Classify and extract from text, search your documents and answer from them, with guardrails: answers must be one of your labels, extracted values must really appear in the text, citations are checked, unclear cases are left blank for a person, calls are limited and cached, and `--test` / `--offline` send nothing. Works with Anthropic, OpenAI-compatible services and local models. See `AI_ENGINEERING.md`. The core of Plain stays deterministic and uses no AI unless you set it up. Not tested against real AI services (none were reachable from where it was built).
+
 ## Install
 
 Either use it as a single file:
@@ -80,6 +84,7 @@ python ../plain.py clean_customers.plain
 | `plain job.plain --timeout 600` | Stop the job if it runs longer than 600 seconds |
 | `plain job.plain --sandbox` / `--offline` / `--read-only` | Safe modes: files only in the job's folder / no web / no saving |
 | `plain job.plain --memory 2000` | Stop if the job needs more than 2000 MB (Linux and Mac) |
+| `plain job.plain --ai-limit 100` / `--ai-redact` | Most AI calls per run (0 = AI off) / mask personal patterns before any text goes to a model |
 | `plain job.plain --ping https://...` | Tell a monitor each time the job finishes (detects a job that never runs) |
 | `plain job.plain --env-file secrets.env` | Load `NAME=value` secrets from a file (keep it out of Git) |
 | `plain --version` | Show the version |
@@ -115,7 +120,7 @@ Only one copy of a job runs at a time. A second copy exits with code 3. A lock l
 python -m unittest discover -s tests -v
 ```
 
-154 tests cover the language, data steps, CSV/JSON/Excel/SQLite, finance, statistics and machine learning functions, web calls against a local test server, and the command line.
+174 tests cover the language, data steps, CSV/JSON/Excel/SQLite, finance, statistics and machine learning functions, web calls against a local test server, and the command line.
 `python tests/validate_against_scipy.py` and `python tests/validate_ml_stats.py` (they need numpy, scipy, pandas and scikit-learn) compare 146 results with those libraries, and `python tests/accuracy_audit.py` runs 6,244 checks on random and real data.
 `.github/workflows/tests.yml` runs them on Linux, Windows and macOS with Python 3.8, 3.10 and 3.12.
 

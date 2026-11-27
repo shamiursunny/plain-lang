@@ -84,6 +84,7 @@ Variables made at the top are global. A function can read global names but `set`
 | `secret("NAME")` | an environment variable. Missing is an error |
 | finance, statistics, dates, `pivot`, `table`, `format`, `percent`, `seed`, `normal`, ... | see `FINANCE.md` |
 | data checks, `sql`, `fetch`, `post`, machine learning, metrics, `chart`, ... | see `DATA_SCIENCE.md` |
+| `classify_text`, `extract_fields`, `answer_from`, `ask_model`, `embed_text`, `search_text`, `redact`, `chunk_text`, `text_similarity`, `cosine` | see `AI_ENGINEERING.md` |
 
 ## Files
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+
+AI engineering, optional and off by default. Everything before still works.
+
+- **Model functions**: `classify_text`, `extract_fields`, `answer_from`, `ask_model`, `embed_text` for Anthropic, OpenAI-compatible services, local models (such as Ollama) and a fake `mock` model. Setup is by environment variables (`AI_ENGINEERING.md`).
+- **Guardrails**: answers must be one of your labels, extracted values must appear in the text, citations are checked, unclear answers stay blank, a per-run call limit (`--ai-limit`, default 100, 0 = off), a repeatable answer cache, `--test` and `--offline` send nothing, `--ai-redact` masks personal patterns before anything is sent, keys never reach logs or other sites.
+- **Offline tools**: `search_text` (BM25), `text_similarity`, `chunk_text`, `redact`, `cosine`.
+- Examples `ai_ticket_triage` and `ai_knowledge_base` with sample data. 20 new tests (all against local servers that copy the service shapes; no real service was contacted).
+
 ## 1.7.0
 
 Stability and safety. Everything before still works.

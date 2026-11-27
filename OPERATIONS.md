@@ -23,6 +23,11 @@
 
 Logs: `job.log` (text, or JSON with `PLAIN_LOG_FORMAT=json`), rotated at 1 MB. State for incremental jobs: `job.state.json`.
 
+## AI jobs
+- Start with `--test` (nothing is sent), then `--ai-limit 5`, then the real run. Calls cost money: watch the log line "AI: N call(s) made ... characters sent to host".
+- Keep `job.ai-cache.json` (it makes re-runs free and repeatable); delete it to force fresh answers.
+- Measure accuracy on a labeled sample before trusting results, send blanks and low-confidence rows to a person, and re-measure after changing the model or instructions.
+
 ## Troubleshooting
 | Symptom | Likely cause |
 |---|---|
