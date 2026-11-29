@@ -49,7 +49,7 @@ How Plain compares with other tools, measured honestly: `COMPARISON.md`.
 
 ## AI engineering (optional, off by default)
 
-Classify and extract from text, search your documents and answer from them, with guardrails: answers must be one of your labels, extracted values must really appear in the text, citations are checked, unclear cases are left blank for a person, calls are limited and cached, and `--test` / `--offline` send nothing. Works with Anthropic, OpenAI-compatible services and local models. See `AI_ENGINEERING.md`. The core of Plain stays deterministic and uses no AI unless you set it up. Not tested against real AI services (none were reachable from where it was built).
+Classify and extract from text, search your documents and answer from them, with guardrails: answers must be one of your labels, extracted values must really appear in the text, citations are checked, unclear cases are left blank for a person, calls are limited and cached, and `--test` / `--offline` send nothing. Works with Anthropic, OpenAI-compatible services and local models. See `AI_ENGINEERING.md`. The core of Plain stays deterministic and uses no AI unless you set it up. Works with free OpenAI-compatible services such as apifreellm.com and Pollinations (see `AI_ENGINEERING.md`; use made-up data on public services). Tested against a hostile fake service; run `tests/live_ai_check.py` to test your real one.
 
 ## Install
 

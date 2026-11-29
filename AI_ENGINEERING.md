@@ -18,6 +18,16 @@ Sometimes. A model is good at messy text (sorting tickets, pulling an order numb
 
 Put them in `--env-file secrets.env`. A key is never written to logs, messages or alerts, and is never forwarded to another site after a redirect.
 
+## Free and public services (apifreellm.com, Pollinations)
+Both speak the OpenAI format, so they use `PLAIN_AI_PROVIDER=openai`:
+| Service | Settings |
+|---|---|
+| apifreellm.com | `PLAIN_AI_URL=https://api.apisfreellm.com/v1/chat/completions`, `PLAIN_AI_MODEL=free-ai`, `PLAIN_AI_MIN_INTERVAL=1.1` (no key needed). Its limits at the time of writing: about 1 request per second, 2 at once; it answers 429 with a Retry-After header or 503 when busy |
+| Pollinations | `PLAIN_AI_URL=https://gen.pollinations.ai/v1/chat/completions`, `PLAIN_AI_MODEL=<a model from their list>`, `PLAIN_AI_KEY=<your key>` |
+**Public services log requests. Use made-up data only, never customer or confidential data.** Plain prints a reminder the first time it sends text to any address other than OpenAI, Anthropic or your own computer. Check each service's current terms, limits and model names yourself; they change.
+`PLAIN_AI_MIN_INTERVAL` (seconds between calls) keeps you inside rate limits. `PLAIN_AI_TIMEOUT` (default 90 seconds) stops a slow service from hanging a job. Plain waits as long as a Retry-After header asks (up to a minute) and makes up to 5 attempts per call.
+Run `python tests/live_ai_check.py` with these settings to check Plain against the real service (about 40 calls, made-up data).
+
 ## Functions that call a model
 | Function | Result |
 |---|---|
@@ -37,6 +47,9 @@ Put them in `--env-file secrets.env`. A key is never written to logs, messages o
 | `cosine(a, b)` | Similarity of two number lists |
 
 `redact` finds patterns only. **It does not find names, addresses or anything written in free form.** Use `--ai-redact` to apply it to every prompt automatically.
+
+## Behaviour with real, messy services
+Answers from real models are cleaned before use: reasoning notes in `<think>...</think>` are removed, code fences and chatty text around JSON are tolerated, streamed (`data:`) replies and lists of text parts are understood, and empty answers become blanks, not errors. **Only answers that passed validation are cached**, so one bad answer is never frozen in. A job that fails part-way keeps the answers it already paid for, so the next run asks only for the missing ones. The text you send cannot close the `<text>` wrapper around it.
 
 ## Guardrails (what Plain does for you)
 - **Limits**: at most 100 model calls per run (`--ai-limit N`; `0` turns AI off). Calls cost money.
@@ -62,7 +75,8 @@ Label a sample by hand, run the model on it, and read accuracy, the confusion ta
 
 ## What was tested, and what was not
 Tested against local servers that copy the Anthropic and OpenAI request and answer shapes, including a model that gives junk, empty or hostile answers: labels stay valid, invented values are removed, limits and caches work, keys stay secret, and `--test`, `--offline` and `--ai-limit 0` send nothing. Search ranking matches an independent BM25 calculation and similarity matches scikit-learn.
-**Not tested: any real AI service.** No keys or internet were available. Provider request formats can change and model names, limits and prices are yours to check. Try with `--ai-limit 5` first.
+`tests/ai_chaos_suite.py` runs the 10 toughest scenarios (prompt injection, invented values, forged citations, malformed output, chatty replies, rate limits, network failures and resuming, repeatability, privacy, cost runaway) against a hostile fake service: all 10 pass. The previous release, 1.8.0, passed only 4.
+**Not yet tested: any real AI service.** The build environment had no internet or keys. Run `tests/live_ai_check.py` against your service; it reports hard checks and the accuracy you actually get. Provider formats can change, and model names, limits and prices are yours to check. Start with `--ai-limit 5`.
 
 ## Not included
 Training or fine-tuning models, image or audio input, streaming answers, tool use by the model, and automatic prompt tuning. By design the model can only return text that Plain validates; it can never run code, open files or call other systems.

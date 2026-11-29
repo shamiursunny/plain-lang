@@ -12,7 +12,7 @@ Stop runaway jobs:    python plain.py myjob.plain --timeout 600
 
 Only needs Python 3.8 or newer. No installs.
 """
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 
 import calendar
 import csv
@@ -2897,6 +2897,35 @@ AI_DEFAULT_URLS = {"anthropic": "https://api.anthropic.com/v1/messages", "openai
                    "local": "http://localhost:11434/v1/chat/completions"}
 
 
+def clean_reply(text):
+    """Removes a reasoning model's <think> notes and trims the answer."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S | re.I)
+    if "</think>" in text.lower():
+        text = re.split(r"</think>", text, flags=re.I)[-1]
+    return text.strip()
+
+
+def reply_text(raw):
+    """The answer text from an OpenAI-shaped reply, including streamed (data: ...) and list-of-parts replies."""
+    if raw.lstrip().startswith("data:"):
+        parts = []
+        for ln in raw.splitlines():
+            ln = ln.strip()
+            if ln.startswith("data:") and ln[5:].strip() not in ("", "[DONE]"):
+                try:
+                    ch = json.loads(ln[5:])["choices"][0]
+                    parts.append((ch.get("delta") or ch.get("message") or {}).get("content") or ch.get("text") or "")
+                except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+                    pass
+        return "".join(x for x in parts if isinstance(x, str))
+    data = json.loads(raw)
+    choice = data["choices"][0]
+    content = (choice.get("message") or {}).get("content", choice.get("text"))
+    if isinstance(content, list):
+        content = "".join(b.get("text", "") for b in content if isinstance(b, dict))
+    return "" if content is None else content
+
+
 def pick_label(reply, labels):
     r = reply.strip().strip("`'\".:, \n").lower()
     for label in labels:
@@ -3002,7 +3031,7 @@ class Interpreter:
         self.sandbox, self.offline, self.read_only = sandbox, offline, read_only
         self.ai_cache_path, self.ai_limit, self.ai_redact, self.ai_cache, self.ai_dirty = ai_cache_path, ai_limit, ai_redact, {}, 0
         self.ai_calls = self.ai_cached = self.ai_unclear = self.ai_unsupported = self.ai_chars = 0
-        self.ai_host, self.ai_warned = None, False
+        self.ai_host, self.ai_warned, self.ai_notice, self.ai_last_time, self.ai_last_key = None, False, False, 0.0, None
         if sys.getrecursionlimit() < 8000:
             sys.setrecursionlimit(8000)
         self.base_dir, self.test, self.retry_wait = base_dir, test, retry_wait
@@ -3109,17 +3138,22 @@ class Interpreter:
             raise PlainError("PLAIN_AI_PROVIDER must be anthropic, openai, local or mock (or set PLAIN_AI_URL).", line)
         if not model:
             raise PlainError("Set PLAIN_AI_MODEL to the name of the model to use.", line)
-        if not key and provider != "local":
+        if not key and provider == "anthropic" or (not key and provider == "openai" and not os.environ.get("PLAIN_AI_URL", "").strip()):
             raise PlainError("Set PLAIN_AI_KEY to your API key (keep it in an environment variable or --env-file).", line)
         temp = os.environ.get("PLAIN_AI_TEMPERATURE", "0").strip().lower()
         try:
             temperature = None if temp == "none" else float(temp)
         except ValueError:
             temperature = 0.0
-        return {"provider": provider, "model": model, "key": key, "url": url, "temp": temperature,
+        try:
+            interval = float(os.environ.get("PLAIN_AI_MIN_INTERVAL", "0") or 0)
+            timeout = float(os.environ.get("PLAIN_AI_TIMEOUT", "90") or 90)
+        except ValueError:
+            interval, timeout = 0.0, 90.0
+        return {"provider": provider, "model": model, "key": key, "url": url, "temp": temperature, "interval": interval, "timeout": timeout,
                 "tokens_param": os.environ.get("PLAIN_AI_TOKENS_PARAM", "max_tokens")}
 
-    def ai_call(self, system, prompt, line, max_tokens=800, embed=False):
+    def ai_call(self, system, prompt, line, max_tokens=800, embed=False, validate=None):
         """One call to the model, with a limit, a cache and no secrets in messages. Returns None in --test mode."""
         if self.test:
             self.log("[test] would call the AI model (nothing is sent)")
@@ -3136,6 +3170,7 @@ class Interpreter:
             prompt = redact_text(prompt)
         ck = hashlib.sha256(json.dumps([cfg["provider"], cfg["model"], system, prompt, max_tokens, cfg.get("temp"), embed],
                                        ensure_ascii=False).encode("utf-8")).hexdigest()
+        self.ai_last_key = ck
         if ck in self.ai_cache:
             self.ai_cached += 1
             return self.ai_cache[ck]
@@ -3143,6 +3178,16 @@ class Interpreter:
             raise PlainError("The limit of %d AI calls for this run is reached. Raise it with --ai-limit (each call can cost money)." % self.ai_limit, line)
         self.ai_calls += 1
         self.ai_chars += len(prompt) + len(system)
+        if cfg["provider"] not in ("mock", "local", "anthropic", "openai") or (cfg["provider"] == "openai" and not re.match(r"https://api\.openai\.com/", cfg["url"])) or (
+                cfg["provider"] == "anthropic" and "api.anthropic.com" not in cfg["url"]):
+            if not self.ai_notice:
+                self.ai_notice = True
+                self.log("AI: sending your text to %s. Check that service's privacy terms; do not send confidential data to a public service." % redact_url(cfg["url"]))
+        if cfg.get("interval"):  # free services allow only a few requests per second
+            wait = cfg["interval"] - (time.time() - self.ai_last_time)
+            if wait > 0:
+                time.sleep(wait)
+            self.ai_last_time = time.time()
         if cfg["provider"] == "mock":
             if embed:
                 vec = [0.0] * 64
@@ -3154,6 +3199,8 @@ class Interpreter:
                 out = mock_reply(system, prompt)
         else:
             out = self.ai_request(cfg, system, prompt, max_tokens, embed, line)
+        if validate is not None and not validate(out):
+            return out  # an unusable answer is never remembered, so a later run asks again
         self.ai_cache[ck] = out
         self.ai_dirty += 1
         if self.ai_dirty >= 25:
@@ -3180,28 +3227,28 @@ class Interpreter:
             auth = "Bearer " + cfg["key"]
         self.ai_host = re.sub(r"^https?://([^/]+).*$", r"\1", url)
         try:
-            raw = self.http("POST", url, body, auth, line, extra=extra, timeout=90)
-            data = json.loads(raw)
+            raw = self.http("POST", url, body, auth, line, extra=extra, timeout=cfg.get("timeout", 90), attempts=5)
             if embed:
-                vec = data["data"][0]["embedding"]
+                vec = json.loads(raw)["data"][0]["embedding"]
                 if not isinstance(vec, list) or not all(is_num(v) for v in vec):
                     raise ValueError("bad embedding")
                 return [float(v) for v in vec]
             if cfg["provider"] == "anthropic":
-                text = "".join(b.get("text", "") for b in data.get("content", []) if isinstance(b, dict) and b.get("type") == "text")
+                text = "".join(b.get("text", "") for b in json.loads(raw).get("content", []) if isinstance(b, dict) and b.get("type") == "text")
             else:
-                text = data["choices"][0]["message"]["content"]
+                text = reply_text(raw)
         except PlainError as e:
             raise PlainError("The AI service: " + e.message, line)
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             raise PlainError("The AI service answered something I could not read.", line)
         if not isinstance(text, str):
             raise PlainError("The AI service answered something I could not read.", line)
-        return text  # an empty answer is handled by the caller (blank, never a guess)
+        return clean_reply(text)  # an empty answer is handled by the caller (blank, never a guess)
 
     def ai_text(self, v, what, line):
         if not isinstance(v, str):
             raise PlainError("%s needs text in quotes." % what, line)
+        v = re.sub(r"</?\s*text\s*>", lambda m: m.group(0).replace("<", "\uff1c"), v, flags=re.I)  # data cannot close the <text> wrapper
         if len(v) > 20000:
             raise PlainError("This text is too long for one AI call (over 20,000 characters). Split it with chunk_text(text, 300).", line)
         return v
@@ -3223,11 +3270,16 @@ class Interpreter:
                   "Reply with exactly one label from the allowed list and nothing else.")
         base = "%s\nAllowed labels: %s\n<text>\n%s\n</text>" % (fmt(a[2]) if len(a) > 2 else "", " | ".join(labels), body)
         for attempt in (0, 1):
-            reply = self.ai_call(system, base + ("\nYour last answer was not one of the allowed labels. Reply with only one label." if attempt else ""), line, 40)
+            reply = self.ai_call(system, base + ("\nYour last answer was not one of the allowed labels. Reply with only one label." if attempt else ""), line, 40,
+                                 validate=lambda r: pick_label(r, labels) is not None)
+            if attempt == 0:
+                first_key = self.ai_last_key
             if reply is None:
                 return ""
             label = pick_label(reply, labels)
             if label is not None:
+                if attempt and first_key:
+                    self.ai_cache[first_key] = reply  # next run needs one call, not two
                 return label
         self.ai_unclear += 1
         return ""
@@ -3249,7 +3301,7 @@ class Interpreter:
                   "Use null when a value is not in the text; never guess." % ", ".join(fields))
         prompt = "%s\n<text>\n%s\n</text>" % (fmt(a[2]) if len(a) > 2 else "", body)
         for attempt in (0, 1):
-            reply = self.ai_call(system, prompt, line, 600)
+            reply = self.ai_call(system, prompt, line, 600, validate=lambda r: parse_json_object(r) is not None)
             if reply is None:
                 return empty
             obj = parse_json_object(reply)
@@ -3374,7 +3426,7 @@ class Interpreter:
                                  % (m.group(1), name, ", ".join(list(row)[:12])), e.line)
             raise PlainError("%s (row %d of %s)" % (e.message, n, name), e.line)
 
-    def http(self, method, url, body, auth, line, extra=None, timeout=20):
+    def http(self, method, url, body, auth, line, extra=None, timeout=20, attempts=3):
         if self.offline:
             raise PlainError("Web access is turned off for this job (--offline).", line)
         headers = {"User-Agent": "Plain/" + __version__}
@@ -3387,7 +3439,8 @@ class Interpreter:
             data = json.dumps(body, default=str).encode("utf-8")
             headers["Content-Type"] = "application/json"
         last = "unknown problem"
-        for attempt in range(3):  # network hiccups are retried automatically
+        for attempt in range(attempts):  # network hiccups are retried automatically
+            retry_after = None
             try:
                 req = urllib.request.Request(url, data=data, headers=headers, method=method)
                 with urllib.request.build_opener(SafeRedirect).open(req, timeout=timeout) as r:
@@ -3400,13 +3453,20 @@ class Interpreter:
                 return raw.decode("utf-8-sig", "replace")
             except urllib.error.HTTPError as e:
                 last = "the server answered %d" % e.code
+                retry_after = e.headers.get("Retry-After") if e.headers else None
                 if e.code < 500 and e.code != 429:
                     break  # a wrong address or password will not fix itself
             except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
                 last = "could not connect (%s)" % getattr(e, "reason", e)
-            if attempt < 2:
+            if attempt < attempts - 1:
                 self.log("trying again (%s)" % last)
-                time.sleep(self.retry_wait * (attempt + 1))
+                wait = self.retry_wait * (attempt + 1)
+                try:
+                    if retry_after and self.retry_wait:  # the server says how long to wait (never more than a minute)
+                        wait = max(wait, min(float(retry_after), 60.0))
+                except ValueError:
+                    pass
+                time.sleep(wait)
         raise PlainError("I could not reach %s: %s." % (redact_url(url), last), line)
 
     def web_address(self, url, what, line):
