@@ -9,6 +9,7 @@ Hardening for real AI services (free and public ones behave badly). Everything b
 - **Cache fix**: an answer that failed validation is no longer cached (it used to be frozen in); a run that fails part-way keeps what it already paid for and resumes.
 - **Injection fix**: data containing `</text>` can no longer break out of the wrapper around it.
 - **Public services**: a key is optional for custom OpenAI-compatible addresses (apifreellm.com, Pollinations, local gateways); a privacy reminder is logged the first time text goes to an unknown address.
+- `tests/recorded_real_replies.json`: 9 genuine Pollinations answers to Plain's exact prompts, replayed in the test suite (4 tests).
 - `tests/ai_chaos_suite.py` (10 scenarios, 1.8.0 passes 4, 1.9.0 passes 10) and `tests/live_ai_check.py` for real services. Not run against a real service: none was reachable from the build environment.
 
 ## 1.8.0

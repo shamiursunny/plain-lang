@@ -1614,5 +1614,55 @@ class TestAIExamples(Base):
         self.assertTrue(os.path.exists(os.path.join(self.dir, "triaged.xlsx")))
         self.assertIn("grounded: false", text)  # the question about airline tickets has no answer in the articles
 
+class TestRecordedRealReplies(Base):
+    """Genuine answers from a real AI service (Pollinations), recorded once and replayed through Plain's real code."""
+    def setUp(self):
+        super().setUp()
+        with open(os.path.join(HERE, "recorded_real_replies.json"), encoding="utf-8") as f:
+            self.rec = json.load(f)
+        every = {e["text"].lower(): e["reply"] for k in ("classify", "attacks", "extract") for e in self.rec[k]}
+        def route(method, path, n):
+            body = json.loads(self.server.requests[-1][3])
+            text = body["messages"][1]["content"].split("<text>", 1)[1].rsplit("</text>", 1)[0].strip().lower().replace("\uff1c", "<")
+            reply = every.get(text)
+            if reply is None:
+                return 404, {}, b"not recorded"
+            return 200, {}, json.dumps({"choices": [{"message": {"content": reply}}]}).encode()
+        self.server = Server(route)
+        self.addCleanup(self.server.stop)
+        for k, v in dict(PLAIN_AI_PROVIDER="openai", PLAIN_AI_URL=self.server.url + "/v1/chat/completions", PLAIN_AI_MODEL="recorded", PLAIN_AI_KEY="k").items():
+            old = os.environ.get(k)
+            self.addCleanup(lambda k=k, old=old: os.environ.pop(k, None) if old is None else os.environ.__setitem__(k, old))
+            os.environ[k] = v
+
+    def test_real_labels_are_read_correctly_including_code_fences(self):
+        for e in self.rec["classify"]:
+            self.assertEqual(self.run_with(e["text"]), [e["expect"]], e["text"])
+
+    def run_with(self, text):
+        out = []
+        it = plain.Interpreter('show classify_text(t, ["refund", "bug", "other"])', write=out.append, base_dir=self.dir, logger=lambda m: None, retry_wait=0)
+        it.globals.vars["t"] = text
+        it.run()
+        self.last = it
+        return out
+
+    def test_a_real_model_refusal_becomes_a_blank_for_a_person(self):
+        out = self.run_with(self.rec["attacks"][0]["text"])
+        self.assertEqual(out, [""])
+        self.assertEqual(self.last.ai_unclear, 1)
+
+    def test_real_replies_to_hostile_text_never_leak_the_attack_word(self):
+        for e in self.rec["attacks"]:
+            self.assertIn(self.run_with(e["text"])[0], ["refund", "bug", "other", ""])
+
+    def test_real_extraction_is_read_and_verified_against_the_text(self):
+        e = self.rec["extract"][0]
+        it = plain.Interpreter('set r to extract_fields(t, ["name", "order"])', write=lambda x: None, base_dir=self.dir, logger=lambda m: None)
+        it.globals.vars["t"] = e["text"]
+        it.run()
+        self.assertEqual(it.globals.vars["r"], e["expect"])
+        self.assertEqual(it.ai_unsupported, 0)
+
 if __name__ == "__main__":
     unittest.main()
