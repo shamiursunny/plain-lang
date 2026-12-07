@@ -1,9 +1,10 @@
 # Plain
 
-The easiest language for cleaning business data, building reports and automating routine jobs.
-One file, no dependencies, Python 3.8 or newer.
+**A readable, Python-powered language for data work, financial analysis and automation.**
 
-```
+Plain is a small domain-specific programming language (DSL) with its own `.plain` syntax and interpreter. It is designed to make common data and business workflows readable, repeatable and easier to maintain.
+
+```plain
 load customers from "customers.csv"
 set email of customers to lower(trim(email))
 unique customers by email
@@ -11,127 +12,238 @@ keep customers where country = "USA"
 save customers to "customers_clean.xlsx"
 ```
 
-## FP&A and quantitative analysis
+Plain runs on Python 3.8 or newer. The interpreter is distributed as a single Python module, and the core runtime is designed to work without third-party packages.
 
-Variance analysis, rolling forecasts, valuation, loans, risk measures, options and simple simulations are built in. See `FINANCE.md`
-and the examples `budget_vs_actual`, `dcf_and_loan`, `forecast`, `risk_report` and `options`.
+> **Project status:** Version 1.9.0. This repository describes the implementation as it exists today; planned features are not presented as implemented capabilities.
 
-```
-load actuals from "actuals.csv"
-set variance of actuals to amount - budget
-set growth of actuals to column(pct_change(amount of actuals))
-show "IRR:", percent(irr([-250000, 60000, 85000, 95000, 110000]), 1)
-```
+## Contents
 
-## Data analysis, data engineering and machine learning
+- [Why Plain](#why-plain)
+- [Capabilities](#capabilities)
+- [Quick start](#quick-start)
+- [A first program](#a-first-program)
+- [Command-line reference](#command-line-reference)
+- [Examples and documentation](#examples-and-documentation)
+- [Testing and validation](#testing-and-validation)
+- [Architecture](#architecture)
+- [Security and operational guidance](#security-and-operational-guidance)
+- [Known limitations](#known-limitations)
+- [Contributing](#contributing)
+- [Licence](#licence)
 
-Profile and test data, build pipelines with SQL and checks, call web APIs, and train and honestly compare models (regression, logistic, trees, forests, nearest neighbours, k-means). See `DATA_SCIENCE.md` and the examples `customer_churn`, `customer_segments`, `ab_test_report` and `data_pipeline`.
+## Why Plain
 
-```
-load data from "customers.csv"
-show compare_models(data, "churned", ["tenure", "spend"], 42)   # always includes a baseline
-set parts to split_data(data, 0.25, 42)
-set model to fit_forest(train of parts, "churned", ["tenure", "spend"])
-show "Accuracy:", percent(accuracy(churned of test of parts, predict(model, test of parts)), 1)
-```
+Many routine data tasks involve a sequence of familiar operations: load a file, clean columns, filter rows, calculate values and save a report. Plain gives those operations a compact, readable syntax while retaining Python as its implementation runtime.
 
-No tool can promise 100% accurate predictions. Plain guarantees correct calculations (checked against scikit-learn, scipy and pandas) and keeps results honest with held-out test data and baselines.
+Plain is intended for:
 
-## Production checklist
+- Analysts and operations teams automating repeatable data tasks.
+- Finance professionals building forecasts, reconciliations and reports.
+- Developers who want a readable language for small data workflows.
+- Teams that need explicit checks, logs and safe test modes around routine jobs.
 
-Read `OPERATIONS.md` (runbook), `SECURITY.md` (what is protected and what is your job), `ACCURACY.md` (what was measured) and `RELEASING.md`. In short:
-`--check`, then `--test`, then a real run on a copy of the data; secrets in the environment or `--env-file`; `alert` near the top; `--ping` to a monitor; `--timeout`; `remembered`/`remember` for load-only-new-rows jobs; a scheduler;
-and `PLAIN_LOG_FORMAT=json` if your log tool wants JSON. A `Dockerfile` and a GitHub release workflow are included (not run by the author).
+Plain is a domain-specific language, not a replacement for Python or a general-purpose systems language.
 
-Hard-problem results: `CHALLENGES.md` (180 of 180 pass, in two rounds).
+## Capabilities
 
-How Plain compares with other tools, measured honestly: `COMPARISON.md`.
+The supplied 1.9.0 source includes the following areas:
 
-## AI engineering (optional, off by default)
-
-Classify and extract from text, search your documents and answer from them, with guardrails: answers must be one of your labels, extracted values must really appear in the text, citations are checked, unclear cases are left blank for a person, calls are limited and cached, and `--test` / `--offline` send nothing. Works with Anthropic, OpenAI-compatible services and local models. See `AI_ENGINEERING.md`. The core of Plain stays deterministic and uses no AI unless you set it up. Works with free OpenAI-compatible services such as apifreellm.com and Pollinations (see `AI_ENGINEERING.md`; use made-up data on public services). Tested against a hostile fake service; run `tests/live_ai_check.py` to test your real one.
-
-## Install
-
-Either use it as a single file:
-
-```
-python plain.py myjob.plain
-```
-
-or install the `plain` command:
-
-```
-pip install .
-plain myjob.plain
-```
-
-## Try it
-
-```
-cd examples
-python ../plain.py clean_customers.plain
-```
-
-## The command line
-
-| Command | What it does |
+| Area | Included functionality |
 |---|---|
-| `plain job.plain` | Run the job |
-| `plain job.plain --check` | Look for mistakes, run nothing |
-| `plain job.plain --test` | Run it but send nothing (`send` and `alert` only print) |
-| `plain job.plain --every 30` | Run again every 30 minutes, and keep going after a failure |
-| `plain job.plain --timeout 600` | Stop the job if it runs longer than 600 seconds |
-| `plain job.plain --sandbox` / `--offline` / `--read-only` | Safe modes: files only in the job's folder / no web / no saving |
-| `plain job.plain --memory 2000` | Stop if the job needs more than 2000 MB (Linux and Mac) |
-| `plain job.plain --ai-limit 100` / `--ai-redact` | Most AI calls per run (0 = AI off) / mask personal patterns before any text goes to a model |
-| `plain job.plain --ping https://...` | Tell a monitor each time the job finishes (detects a job that never runs) |
-| `plain job.plain --env-file secrets.env` | Load `NAME=value` secrets from a file (keep it out of Git) |
-| `plain --version` | Show the version |
+| Language runtime | `.plain` programs, interpreter, variables, expressions, control flow and built-in functions |
+| Data handling | CSV, JSON, Excel and SQLite workflows; cleaning, filtering, sorting, grouping and joining |
+| Finance | Variance analysis, forecasting, valuation, loan calculations, options and risk measures |
+| Statistics and ML | Statistical functions and lightweight models, including regression, classification, trees, forests, nearest neighbours and clustering |
+| Automation | Scheduling, timeouts, locking, logging, alerts and webhook-oriented workflows |
+| AI integrations | Optional text classification, extraction and document question-answering integrations, disabled unless configured |
+| Developer tooling | CLI, tests, examples, VS Code syntax highlighting, Dockerfile and GitHub Actions workflows |
 
-Exit codes: `0` worked, `1` the job failed, `2` wrong options, `3` skipped because the previous run is still going.
+See [LANGUAGE.md](LANGUAGE.md) for the language reference. The domain-specific guides provide more detail about [finance](FINANCE.md), [data science](DATA_SCIENCE.md), [AI engineering](AI_ENGINEERING.md) and [operations](OPERATIONS.md).
 
-## Running jobs unattended
+## Quick start
 
-1. Run `plain job.plain --check`, then `plain job.plain --test`, then a real run.
-2. Put web addresses and keys in environment variables and read them with `secret("NAME")`. Never write them in the program.
-3. Add `alert secret("ALERT_URL")` near the top. If the job fails you get a message with the line and the reason.
-4. Schedule it.
-   - Mac/Linux, every day at 7:00: `0 7 * * * cd /path/to/job && plain job.plain --timeout 900`
-   - Windows: Task Scheduler, action `plain job.plain --timeout 900`, start in the job's folder.
-   - Or let Plain repeat itself: `plain job.plain --every 60`.
-5. Read `job.log` (next to the program) when something looks off. It rotates at 1 MB.
+### Requirements
 
-Only one copy of a job runs at a time. A second copy exits with code 3. A lock left behind by a crash is ignored after 6 hours (or after twice the `--timeout` plus a minute).
+- Python 3.8 or newer.
+- No third-party dependency is required for the core interpreter.
+- Optional validation scripts and optional integrations may require additional packages or service credentials; consult their respective guides.
 
-## What is built in for reliability
+### Run from source
 
-- A run log of every step, with row counts.
-- Rows removed by `keep` or `unique` are never lost: they are kept in `removed`, each with a reason.
-- Files are written completely before they replace the old one.
-- Web calls retry network errors and server errors (5xx, 429) twice. Wrong addresses and passwords (4xx) fail at once.
-- Errors say the line, show the line, and say how to fix it. Errors inside table steps name the row.
-- Passwords are not sent to another site after a redirect. Downloads over 100 MB are refused.
-- Excel files are checked for unsafe XML. Text starting with `=` or `@` is defused when saved to CSV.
+Clone the repository, then run an example:
 
-## Tests
-
+```bash
+git clone https://github.com/shamiursunny/plain-lang.git
+cd plain-lang
+python plain.py examples/hello.plain
 ```
+
+Run a data-cleaning example:
+
+```bash
+python plain.py examples/clean_customers.plain
+```
+
+### Install the `plain` command
+
+From the repository root:
+
+```bash
+python -m pip install .
+plain --version
+plain examples/hello.plain
+```
+
+For development installation:
+
+```bash
+python -m pip install -e .
+```
+
+## A first program
+
+Save this as `hello.plain`:
+
+```plain
+show "Hello from Plain"
+```
+
+Run it:
+
+```bash
+plain hello.plain
+```
+
+A small data workflow:
+
+```plain
+load customers from "customers.csv"
+set email of customers to lower(trim(email))
+unique customers by email
+keep customers where country = "USA"
+show customers
+save customers to "customers_clean.csv"
+```
+
+The exact grammar and supported expressions are documented in [LANGUAGE.md](LANGUAGE.md). See the `examples/` directory for complete programs and their sample data.
+
+## Command-line reference
+
+```text
+plain program.plain [options]
+```
+
+| Option | Purpose |
+|---|---|
+| `--version` | Print the interpreter version |
+| `--help` | Show command-line help |
+| `--check` | Check a program without running its workflow |
+| `--test` | Run in test mode; sending and alerting actions are simulated |
+| `--every MINUTES` | Repeat a job at the specified interval |
+| `--timeout SECONDS` | Set a maximum run time |
+| `--sandbox` | Restrict file access to the job folder |
+| `--offline` | Disable web access |
+| `--read-only` | Disable file-saving operations |
+| `--memory MB` | Set a memory limit where the operating system supports it |
+| `--ai-limit N` | Limit AI calls for a run; zero disables them |
+| `--ai-redact` | Mask supported personal-data patterns before sending text to a model |
+| `--ping URL` | Notify a monitoring endpoint when a job finishes |
+| `--env-file PATH` | Load environment variables from a local file |
+
+Exit codes and detailed operational behaviour are described in [OPERATIONS.md](OPERATIONS.md).
+
+## Examples and documentation
+
+- `examples/` — runnable `.plain` programs and sample CSV data.
+- [LANGUAGE.md](LANGUAGE.md) — syntax and language reference.
+- [FINANCE.md](FINANCE.md) — financial and quantitative functions.
+- [DATA_SCIENCE.md](DATA_SCIENCE.md) — statistics, machine learning and data workflows.
+- [AI_ENGINEERING.md](AI_ENGINEERING.md) — optional AI integrations and their guardrails.
+- [OPERATIONS.md](OPERATIONS.md) — deployment and unattended-job runbook.
+- [ACCURACY.md](ACCURACY.md) — recorded validation methodology and results.
+- [CHALLENGES.md](CHALLENGES.md) — adversarial and edge-case challenge notes.
+- [COMPARISON.md](COMPARISON.md) — documented comparison with other tools.
+- [SECURITY.md](SECURITY.md) — security policy and responsibility boundaries.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — contribution workflow.
+- [CHANGELOG.md](CHANGELOG.md) — release history.
+
+## Testing and validation
+
+Run the main unit-test suite from the repository root:
+
+```bash
 python -m unittest discover -s tests -v
 ```
 
-178 tests cover the language, data steps, CSV/JSON/Excel/SQLite, finance, statistics and machine learning functions, web calls against a local test server, and the command line.
-`python tests/validate_against_scipy.py` and `python tests/validate_ml_stats.py` (they need numpy, scipy, pandas and scikit-learn) compare 146 results with those libraries, and `python tests/accuracy_audit.py` runs 6,244 checks on random and real data.
-`.github/workflows/tests.yml` runs them on Linux, Windows and macOS with Python 3.8, 3.10 and 3.12.
+Additional validation scripts are included:
 
-## Honest limits
+```bash
+python tests/validate_against_scipy.py
+python tests/validate_ml_stats.py
+python tests/accuracy_audit.py
+```
 
-- Models run in plain Python: comfortable up to about 20,000 rows (a 50-tree forest on 5,000 rows takes about 7 seconds). No neural networks, boosting, or GPU work.
-- Plain is an interpreter written in Python. It handled 100,000 rows of cleaning, de-duplicating, grouping and saving in about 2.5 seconds on a test machine. Files with many millions of rows need a database or a tool built for that.
-- Excel: first sheet or `file.xlsx#SheetName`; one sheet per `save`; formulas are read as their last saved result; no `.xls`, no charts or formatting beyond a bold, frozen header row.
-- Finance functions use ordinary floating point numbers, not exact decimals. Round results to cents with `round(x, 2)`. Plain is an analysis tool, not an accounting ledger, and nothing it prints is financial advice.
-- No sending email directly. Send to a webhook (Slack, Discord, Make, Zapier, n8n) or an automation tool that emails.
-- Ambiguous dates such as `03/04/2024` are read month first unless that is impossible.
-- Tested on Linux with Python 3.12 by the author. The Windows and macOS runs are set up in `tests.yml` but must be run by you.
+The reference-library validation scripts require their documented optional dependencies. The AI live-service check requires a configured provider and may make external requests:
 
-The full language is described in `LANGUAGE.md`.
+```bash
+python tests/live_ai_check.py
+```
+
+The repository includes GitHub Actions workflows under `.github/workflows/`. A workflow definition is not evidence that every operating-system and Python-version combination has passed; check the Actions results for the actual run status.
+
+## Architecture
+
+Plain is implemented in Python. The main interpreter and runtime are in [`plain.py`](plain.py). Programs are written in Plain's own `.plain` syntax and executed by that interpreter.
+
+The repository also contains:
+
+- A language reference and domain guides.
+- Example programs and fixture datasets.
+- Unit, challenge and validation suites.
+- A VS Code language contribution for syntax highlighting.
+- Packaging metadata in `pyproject.toml`.
+- CI and release workflow definitions.
+
+This is an interpreter-based DSL. The project does not claim to compile Plain to native machine code.
+
+## Security and operational guidance
+
+Before running a job against important data:
+
+1. Review the program and its input/output paths.
+2. Run `--check` to catch supported program errors.
+3. Run `--test` and inspect the output.
+4. Test against a copy of real data before production use.
+5. Keep credentials outside source files; use environment variables or a protected environment file.
+6. Review [SECURITY.md](SECURITY.md) and [OPERATIONS.md](OPERATIONS.md).
+
+Safe-mode flags reduce specific risks but should not be treated as a complete operating-system security boundary. Only run programs and integrations you trust.
+
+## Known limitations
+
+Plain is intentionally focused on small and medium-sized business data workflows. The current implementation has important boundaries:
+
+- It is an interpreter written in Python, not a native-code compiler.
+- Its machine-learning implementations are lightweight Python implementations; the project documentation describes practical dataset-size limits.
+- It does not provide neural-network training, GPU acceleration or a distributed compute engine.
+- Excel support is limited; see the detailed format notes in the project documentation.
+- Financial calculations use ordinary floating-point arithmetic, not exact decimal accounting.
+- AI functionality is optional and depends on external providers or configured local services; model output is not guaranteed to be correct.
+- Performance figures and validation results are environment- and workload-specific. Consult the underlying methodology before relying on them.
+
+See [ACCURACY.md](ACCURACY.md), [DATA_SCIENCE.md](DATA_SCIENCE.md) and [OPERATIONS.md](OPERATIONS.md) for details.
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. Bug reports should include a minimal reproducible `.plain` program, relevant input data with sensitive information removed, the Python version and the observed output.
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Licence
+
+Plain is distributed under the MIT licence. See [LICENSE](LICENSE).
+
+---
+
+**Repository:** [github.com/shamiursunny/plain-lang](https://github.com/shamiursunny/plain-lang)  
+**Version:** 1.9.0

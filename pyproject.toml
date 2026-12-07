@@ -21,7 +21,9 @@ classifiers = [
 plain = "plain:cli"
 
 [project.urls]
-Documentation = "https://example.com/plain-lang  # replace with your repository address"
+Homepage = "https://github.com/shamiursunny/plain-lang"
+Repository = "https://github.com/shamiursunny/plain-lang"
+Documentation = "https://github.com/shamiursunny/plain-lang#readme"
 
 [tool.setuptools]
 py-modules = ["plain"]
