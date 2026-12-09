@@ -8,11 +8,11 @@ version = "1.9.0"
 description = "Plain: the easiest language for cleaning business data, building reports and automating routine jobs."
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "MIT" }
+license = { file = "LICENSE" }
 keywords = ["automation", "data cleaning", "csv", "excel", "workflow", "language"]
 classifiers = [
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
+  "License :: Other/Proprietary License",
   "Topic :: Office/Business",
   "Topic :: Software Development :: Interpreters",
 ]
