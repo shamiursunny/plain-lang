@@ -597,7 +597,7 @@ class TestCommandLine(Base):
     def test_every_runs_repeatedly(self):
         job = self.write("tick.plain", 'show "tick"\n')
         try:
-            subprocess.run([sys.executable, os.path.join(ROOT, "plain.py"), job, "--every", "0.01"],
+            subprocess.run([sys.executable, "-u", os.path.join(ROOT, "plain.py"), job, "--every", "0.01"],
                            capture_output=True, text=True, cwd=self.dir, timeout=3)
         except subprocess.TimeoutExpired as e:
             out = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
