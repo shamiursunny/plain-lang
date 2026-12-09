@@ -29,7 +29,7 @@ Plain runs on Python 3.8 or newer. The interpreter is distributed as a single Py
 - [Security and operational guidance](#security-and-operational-guidance)
 - [Known limitations](#known-limitations)
 - [Contributing](#contributing)
-- [Licence](#licence)
+- [Author & Proprietary Rights](#author--proprietary-rights)
 
 ## Why Plain
 
@@ -239,9 +239,14 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before
 
 Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Licence
+## Author & Proprietary Rights
 
-Plain is distributed under the MIT licence. See [LICENSE](LICENSE).
+**Created by:** Shamiur Rashid Sunny  
+**Official Website:** [https://shamiur.com](https://shamiur.com)  
+**Repository:** [https://github.com/shamiursunny/plain-lang](https://github.com/shamiursunny/plain-lang)
+
+Copyright © 2026 Shamiur Rashid Sunny. All rights reserved.  
+The Plain programming language, its syntax, interpreter (`plain.py`), documentation, and associated architecture are the original creation and proprietary intellectual property of **Shamiur Rashid Sunny**. Unauthorized commercial redistribution, rebranding, or derivative licensing without explicit written permission from the author is prohibited.
 
 ---
 
