@@ -1,15 +1,22 @@
 # Security
 
-## Reporting a problem
-Email the maintainer privately (put your address here before publishing) instead of opening a public issue. Include the Plain version (`plain --version`) and a small program that shows the problem.
+## Reporting a vulnerability
+
+Please do not report security vulnerabilities in a public issue.
+
+1. Open the repository's **Security** tab and use **Report a vulnerability** if private vulnerability reporting is enabled.
+2. If that option is unavailable, contact the maintainer privately through the [maintainer's GitHub profile](https://github.com/shamiursunny) and request a private channel for disclosure.
+
+Include the Plain version (`plain --version`), the affected environment, the impact, and a small reproducible example where safe. Do not include real credentials, private customer data, or other secrets in the report.
 
 ## What Plain protects, and what it does not
+
 A Plain program is code. **Only run programs you trust**, the same as any script.
 
 Built in:
 - No telemetry and no AI service. Data leaves your computer only through `load` from a web address, `fetch`, `post`, `send` and `alert`.
 - Keys in web addresses (`?key=...`) and passwords in addresses are hidden from messages, logs and alerts.
-- A key sent with `with "..."` is not sent to another site after a redirect.
+- A key sent with `with "..." ` is not sent to another site after a redirect.
 - Downloads over 100 MB and text files over 50 MB are refused. Excel files with unsafe XML are refused.
 - SQLite files are opened read-only when loading. `sql()` cannot attach other database files.
 - Text that starts with `=` or `@` is defused in CSV files so Excel cannot run it as a formula.
@@ -25,4 +32,5 @@ Your responsibility:
 - A model file (`model.json`) holds training data for nearest-neighbour models. Treat it like the data.
 
 ## Supported versions
+
 Security fixes go into the latest 1.x release.
