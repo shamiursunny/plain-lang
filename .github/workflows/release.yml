@@ -1,23 +1,71 @@
 name: release
+
 on:
   push:
     tags: ["v*"]
+
+permissions:
+  contents: read
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
-      id-token: write   # trusted publishing: no password stored in GitHub
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install build openpyxl
-      - run: python -m unittest discover -s tests
-      - run: python -m build
-      - run: cd dist && sha256sum * > SHA256SUMS
-      - uses: softprops/action-gh-release@v2
+      - name: Verify tag and package versions
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import tomllib
+          import plain
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          package_version = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          expected_tag = f"v{package_version}"
+          if plain.__version__ != package_version or tag != expected_tag:
+              raise SystemExit(
+                  f"Version mismatch: tag={tag}, pyproject={package_version}, "
+                  f"plain.py={plain.__version__}"
+              )
+          print(f"Verified release version {package_version}")
+          PY
+      - name: Install validation and build dependencies
+        run: python -m pip install --upgrade build twine numpy scipy pandas scikit-learn openpyxl
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Check documented example
+        run: python plain.py examples/clean_customers.plain --check
+      - name: Run reference and challenge checks
+        run: |
+          python tests/accuracy_audit.py
+          python tests/challenge_suite.py
+          python tests/challenge_suite_2.py
+          python tests/challenge_suite_3.py
+          python tests/ai_chaos_suite.py
+          python tests/validate_ml_stats.py
+      - name: Build distributions
+        run: python -m build
+      - name: Validate distributions
+        run: python -m twine check dist/*
+      - name: Generate SHA-256 checksums for release assets
+        run: |
+          mkdir -p release-assets
+          (cd dist && sha256sum *.whl *.tar.gz) > release-assets/SHA256SUMS
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
-      - uses: pypa/gh-action-pypi-publish@release/v1
+          files: |
+            dist/*.whl
+            dist/*.tar.gz
+            release-assets/SHA256SUMS
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
