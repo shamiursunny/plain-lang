@@ -59,7 +59,7 @@ jobs:
           mkdir -p release-assets
           (cd dist && sha256sum *.whl *.tar.gz) > release-assets/SHA256SUMS
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/*.whl
