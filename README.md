@@ -30,7 +30,7 @@ Plain runs on Python 3.8 or newer. The interpreter is distributed as a single Py
 - [Regulatory and responsible-use readiness](#regulatory-and-responsible-use-readiness)
 - [Known limitations](#known-limitations)
 - [Contributing](#contributing)
-- [Author & Proprietary Rights](#author--proprietary-rights)
+- [Author & Proprietary Rights](#author-ownership-proprietary-rights)
 
 ## Why Plain
 
