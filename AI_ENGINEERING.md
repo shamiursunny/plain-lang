@@ -1,6 +1,6 @@
 # AI engineering in Plain
 
-Plain 1.8 can call an AI model from a data job, with guardrails built in. **It is optional and off by default.** Without setup, no AI is used and nothing leaves your computer. The rest of Plain stays deterministic: same data in, same answers out.
+Plain 1.9.0 can call an AI model from a data job, with guardrails built in. **AI integration is optional and off by default.** Without AI provider configuration, Plain does not make model calls. Other explicitly used features, such as web loads, webhook requests or alerts, can still communicate with external services. The non-AI parts of a workflow are deterministic when their inputs and environment are unchanged.
 
 ## Is it a good idea to use AI in a data job?
 Sometimes. A model is good at messy text (sorting tickets, pulling an order number out of an email, answering from your documents). It is not a calculator, and it can be wrong with great confidence. So Plain only lets the model do narrow jobs, checks what comes back, leaves doubtful cases blank for a person, and gives you the tools to **measure** accuracy before you trust it.
