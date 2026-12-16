@@ -316,6 +316,7 @@ The links below are primary legislation or official regulator/government sources
 - [GDPR — Regulation (EU) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
 - [Product Liability Directive — Directive (EU) 2024/2853](https://eur-lex.europa.eu/eli/dir/2024/2853/oj)
 - [Official corrigendum dated 7 May 2026](https://eur-lex.europa.eu/eli/dir/2024/2853/corrigendum/2026-05-07/oj/eng)
+- [Official corrigendum dated 7 May 2026](https://eur-lex.europa.eu/eli/dir/2024/2853/corrigendum/2026-05-07/oj/eng)
 - [Data Act — Regulation (EU) 2023/2854](https://eur-lex.europa.eu/eli/reg/2023/2854/oj)
 
 ### United Kingdom
