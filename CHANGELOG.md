@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added a jurisdictional regulatory-readiness record for the United States, United Kingdom and European Union.
+- Clarified the project's owner and copyright-holder attribution without changing the proprietary licence or its restrictions.
+- Expanded security, AI privacy, operational and human-oversight documentation.
+- Recorded known implementation gaps: custom `ask_model` system messages are not covered by `--ai-redact`, and the local AI answer cache has no time-based expiry.
+- Documentation-only changes; no runtime behaviour or licence terms changed.
+
 ## 1.9.0
 
 Hardening for real AI services (free and public ones behave badly). Everything before still works.
