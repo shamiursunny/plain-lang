@@ -81,3 +81,20 @@ Tested against local servers that copy the Anthropic and OpenAI request and answ
 
 ## Not included
 Training or fine-tuning models, image or audio input, streaming answers, tool use by the model, and automatic prompt tuning. By design the model can only return text that Plain validates; it can never run code, open files or call other systems.
+
+
+## Privacy, retention and responsible use
+
+Plain's AI integrations are optional. Once configured and called, the request is sent to the endpoint selected by the operator. That endpoint may be a public provider, a company gateway, a proxy or a locally hosted model. Plain does not determine the provider's retention period, training use, subprocessors, data residency, contractual commitments or international-transfer safeguards. Review those terms before sending any personal, confidential or regulated information.
+
+The `redact()` function and `--ai-redact` option mask selected patterns only. They do not reliably detect names, addresses, free-form identifiers, special-category data or all confidential information. They are not an anonymisation or legal-compliance guarantee. In the current implementation, `--ai-redact` is applied to the user prompt but not to a custom system message supplied to `ask_model(prompt, system)`. Do not put personal or confidential information in that system argument when using this option.
+
+AI answers are probabilistic and may be inaccurate, incomplete, biased or manipulated by prompt injection. Validation of labels, extracted values and citations reduces particular error modes; it does not establish factual correctness or suitability for a consequential decision. Keep a qualified human reviewer involved where a wrong answer could materially affect a person, legal right, financial outcome, employment, education, housing, insurance, healthcare or access to essential services.
+
+The local `job.ai-cache.json` file retains accepted model answers. The current implementation limits the cache to the most recent 5,000 entries but does not expire entries by age. Treat this file as potentially containing personal or confidential information, protect it accordingly, and delete it when the applicable retention purpose ends.
+
+## Intended use and boundaries
+
+Plain's AI functions are developer-controlled utilities for text classification, field extraction, document-grounded question answering, free-text generation and embeddings. They are not, by themselves, validated systems for making decisions about people. The project does not claim that a model or workflow has been assessed for a particular regulated use.
+
+Before deployment, document the specific purpose, users, affected people, input data, model/provider, output handling, known limitations, human-review process, performance evidence, retention rules and escalation route. Do not use outputs as the sole basis for consequential decisions without a separate legal, risk, validation and governance assessment.
