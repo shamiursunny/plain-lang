@@ -27,6 +27,7 @@ Plain runs on Python 3.8 or newer. The interpreter is distributed as a single Py
 - [Testing and validation](#testing-and-validation)
 - [Architecture](#architecture)
 - [Security and operational guidance](#security-and-operational-guidance)
+- [Regulatory and responsible-use readiness](#regulatory-and-responsible-use-readiness)
 - [Known limitations](#known-limitations)
 - [Contributing](#contributing)
 - [Author & Proprietary Rights](#author--proprietary-rights)
@@ -219,6 +220,14 @@ Before running a job against important data:
 
 Safe-mode flags reduce specific risks but should not be treated as a complete operating-system security boundary. Only run programs and integrations you trust.
 
+## Regulatory and responsible-use readiness
+
+Plain documents its current security controls, AI data flows, known limitations and regulatory considerations for organisations evaluating its use in the United States, United Kingdom and European Union.
+
+Regulatory duties depend on the product's distribution, the organisation's role, the data processed and the actual use case. Plain does not claim legal certification or guaranteed compliance with the EU AI Act, data-protection laws, product-security rules, consumer-protection laws or other legislation.
+
+Read [REGULATORY_READINESS.md](REGULATORY_READINESS.md) for the jurisdictional overview, implementation evidence, open gaps and review schedule. The document is a technical readiness record, not legal advice.
+
 ## Known limitations
 
 Plain is intentionally focused on small and medium-sized business data workflows. The current implementation has important boundaries:
@@ -239,14 +248,15 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before
 
 Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Author & Proprietary Rights
+## Author, Ownership & Proprietary Rights
 
+**Owner and copyright holder:** Shamiur Rashid Sunny  
 **Created by:** Shamiur Rashid Sunny  
 **Official Website:** [https://shamiur.com](https://shamiur.com)  
 **Repository:** [https://github.com/shamiursunny/plain-lang](https://github.com/shamiursunny/plain-lang)
 
 Copyright © 2026 Shamiur Rashid Sunny. All rights reserved.  
-The Plain programming language, its syntax, interpreter (`plain.py`), documentation, and associated architecture are the original creation and proprietary intellectual property of **Shamiur Rashid Sunny**. Unauthorized commercial redistribution, rebranding, or derivative licensing without explicit written permission from the author is prohibited.
+The Plain programming language, its syntax, interpreter (`plain.py`), documentation, and associated architecture are the original creation and proprietary intellectual property of **Shamiur Rashid Sunny**, who is the owner and copyright holder. The licence remains **Proprietary, All Rights Reserved**. Unauthorized commercial redistribution, rebranding, or derivative licensing without explicit written permission from the author is prohibited. The complete licence terms are stated in [LICENSE](LICENSE) and are not changed by this documentation.
 
 ---
 
