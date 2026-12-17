@@ -8,6 +8,15 @@
 - Recorded known implementation gaps: custom `ask_model` system messages are not covered by `--ai-redact`, and the local AI answer cache has no time-based expiry.
 - Documentation-only changes; no runtime behaviour or licence terms changed.
 
+
+## 1.10.0
+
+Performance improvements to the interpreter and common data operations.
+
+- Faster expression evaluation through compiled-expression handling and caching.
+- More efficient CSV cell parsing and row-value access.
+- Performance improvements to common string, grouping, joining and deduplication operations.
+
 ## 1.9.0
 
 Hardening for real AI services (free and public ones behave badly). Everything before still works.
