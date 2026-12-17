@@ -12,7 +12,7 @@ Stop runaway jobs:    python plain.py myjob.plain --timeout 600
 
 Only needs Python 3.8 or newer. No installs.
 """
-__version__ = "1.9.0"
+__version__ = "1.10.0"
 
 import calendar
 import csv
@@ -78,11 +78,12 @@ def is_num(v):
 
 def norm(v):
     """Hide tiny floating point noise (0.1 + 0.2 is 0.3) and show whole numbers as integers."""
-    if isinstance(v, float):
-        if math.isfinite(v):
+    if v.__class__ is float:
+        if v - v != 0:  # not a real number (NaN or infinity): leave it alone
+            return v
+        if len(repr(v)) > 14:  # a short number has no noise to remove
             v = float("%.14g" % v)
-        if v.is_integer():
-            return int(v)
+        return int(v) if v.is_integer() else v
     return v
 
 
@@ -104,6 +105,10 @@ def describe(v):
     if is_rows(v):
         return "a table"
     return "a list"
+
+
+def _k(x):
+    return x if x.__class__ is str else fmt(x)
 
 
 def fmt(v, inner=False):
@@ -150,14 +155,23 @@ def render_table(rows, limit=15):
 NUM_CELL = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?")
 
 
+NUM_RAW = re.compile(r"\s*(-?(?:0|[1-9]\d*)(?:\.\d+)?)\s*\Z")
+
+
+def _num(m):
+    t = m.group(1)
+    return norm(float(t)) if "." in t else int(t)
+
+
 def cell(v):
     """A value read from a file. Numbers become numbers. IDs like 007 stay text."""
     if v is None:
         return ""
-    if isinstance(v, str):
-        s = v.strip()
-        if s and len(s) < 4000 and (s[0] in "-0123456789") and NUM_CELL.fullmatch(s):
-            return norm(float(s)) if "." in s else int(s)
+    if v.__class__ is str and len(v) < 4000:
+        m = NUM_RAW.match(v)
+        if m:
+            t = m.group(1)
+            return norm(float(t)) if "." in t else int(t)
     return v
 
 
@@ -3028,6 +3042,7 @@ class Interpreter:
         self.read, self.write = read, write
         self.limit, self.deadline, self.steps = timeout, None, 0
         self.state_path, self.state = state_path, {}
+        self._cc, self._rs = {}, None
         self.sandbox, self.offline, self.read_only = sandbox, offline, read_only
         self.ai_cache_path, self.ai_limit, self.ai_redact, self.ai_cache, self.ai_dirty = ai_cache_path, ai_limit, ai_redact, {}, 0
         self.ai_calls = self.ai_cached = self.ai_unclear = self.ai_unsupported = self.ai_chars = 0
@@ -3415,7 +3430,9 @@ class Interpreter:
 
     def row_value(self, expr, row, scope, name, n):
         self.tick()
-        rs = Scope(scope)
+        rs = self._rs
+        if rs is None or rs.parent is not scope:
+            rs = self._rs = Scope(scope)
         rs.vars = row
         try:
             return self.eval(expr, rs)
@@ -3634,7 +3651,7 @@ class Interpreter:
                     best = d
             except (csv.Error, StopIteration):
                 pass
-        data = [r for r in csv.reader(io.StringIO(text), delimiter=best) if any(c.strip() for c in r)]
+        data = [r for r in csv.reader(io.StringIO(text), delimiter=best) if any(map(str.strip, r))]
         if not data:
             return []
         used, header, renamed = set(), [], []
@@ -3645,9 +3662,10 @@ class Interpreter:
                 renamed.append('"%s" -> %s' % (h, c))
         if renamed:
             self.log("column names made easy to use: " + ", ".join(renamed[:5]) + (" ..." if len(renamed) > 5 else ""))
-        rows = []
+        width, rows = len(header), []
         for r in data[1:]:
-            r = (r + [""] * len(header))[:len(header)]
+            if len(r) != width:
+                r = (r + [""] * width)[:width]
             rows.append({h: cell(v) for h, v in zip(header, r)})
         return rows
 
@@ -3820,7 +3838,7 @@ class Interpreter:
                 self.need_col(rows, c, name, no)
             seen, kept, gone = set(), [], []
             for row in rows:
-                key = tuple(fmt(row.get(c, "")) for c in cols)
+                key = tuple(_k(row.get(c, "")) for c in cols)
                 if all(k == "" for k in key):  # blank is not a duplicate of blank
                     kept.append(row)
                 elif key in seen:
@@ -3891,14 +3909,14 @@ class Interpreter:
                     cols.append(k)
         numeric = []
         for c in cols:
-            vals = [r.get(c, "") for r in rows if r.get(c, "") != ""]
             if re.search(r"(^|_)(id|zip|phone|code)$", c):
                 continue  # adding up IDs or phone numbers makes no sense
-            if vals and all(is_num(v) for v in vals):
+            kinds = {v.__class__ for v in (r.get(c, "") for r in rows) if v != ""}
+            if kinds and kinds <= {int, float}:
                 numeric.append(c)
         groups = {}
         for r in rows:
-            groups.setdefault(tuple(fmt(r.get(k, "")) for k in keys), []).append(r)
+            groups.setdefault(tuple(_k(r.get(k, "")) for k in keys), []).append(r)
         out = []
         for members in groups.values():
             g = {k: members[0].get(k, "") for k in keys}
@@ -3917,7 +3935,7 @@ class Interpreter:
             self.need_col(right, k, b, no)
         lookup = {}
         for r in right:
-            lookup.setdefault(tuple(fmt(r.get(k, "")) for k in keys), r)
+            lookup.setdefault(tuple(_k(r.get(k, "")) for k in keys), r)
         extra = []
         for r in right:
             for k in r:
@@ -3926,7 +3944,7 @@ class Interpreter:
         out, missing = [], 0
         for row in left:
             new = dict(row)
-            m = lookup.get(tuple(fmt(row.get(k, "")) for k in keys))
+            m = lookup.get(tuple(_k(row.get(k, "")) for k in keys))
             if m is None:
                 missing += 1
             for k in extra:
@@ -3937,7 +3955,7 @@ class Interpreter:
         self.log("%s joined with %s: %d of %d rows had no match" % (a, b, missing, len(left)))
 
     # ---- expressions
-    def eval(self, n, scope):
+    def eval_slow(self, n, scope):
         kind = n[0]
         if kind == "lit":
             return n[1]
@@ -3968,6 +3986,81 @@ class Interpreter:
         if kind == "call":
             return self.call(n[1], [self.eval(a, scope) for a in n[2]], n[3])
         raise PlainError("Something went wrong inside Plain.")
+
+    def eval(self, n, scope):
+        f = self._cc.get(id(n))
+        if f is None:
+            f = self._cc[id(n)] = self.compile(n)
+        return f(scope)
+
+    def compile(self, n):
+        """Turns an expression into a small function, built once and reused for every row."""
+        kind, me = n[0], self
+        if kind == "lit":
+            v = n[1]
+            return lambda scope: v
+        if kind == "var":
+            name, line = n[1], n[2]
+
+            def var(scope):
+                sc = scope
+                while sc is not None:
+                    if name in sc.vars:
+                        return sc.vars[name]
+                    sc = sc.parent
+                raise PlainError('"%s" has no value yet. Give it one first: set %s to ...' % (name, name), line)
+            return var
+        if kind == "list":
+            fs = [self.compile(x) for x in n[1]]
+            return lambda scope: [f(scope) for f in fs]
+        if kind in ("or", "and"):
+            lf, rf, line, is_or = self.compile(n[1]), self.compile(n[2]), n[3], kind == "or"
+
+            def logic(scope):
+                a = lf(scope)
+                if a.__class__ is not bool:
+                    me.truth(a, line)
+                if a is is_or:
+                    return a
+                b = rf(scope)
+                if b.__class__ is not bool:
+                    me.truth(b, line)
+                return b
+            return logic
+        if kind == "cmp":
+            op, lf, rf, line = n[1], self.compile(n[2]), self.compile(n[3]), n[4]
+            if op == "=" or op == "!=":
+                def eq(scope):
+                    a, b = lf(scope), rf(scope)
+                    ta = a.__class__
+                    if ta is b.__class__ and (ta is int or ta is float or ta is str):
+                        return (a == b) if op == "=" else (a != b)
+                    return me.compare(op, a, b, line)
+                return eq
+
+            def order(scope):
+                a, b = lf(scope), rf(scope)
+                ta, tb = a.__class__, b.__class__
+                if (ta is int or ta is float) and (tb is int or tb is float) or (ta is str and tb is str):
+                    return (a < b) if op == "<" else (a > b) if op == ">" else (a <= b) if op == "<=" else (a >= b)
+                return me.compare(op, a, b, line)
+            return order
+        if kind == "bin":
+            op, lf, rf, line = n[1], self.compile(n[2]), self.compile(n[3]), n[4]
+
+            def arith(scope):
+                a, b = lf(scope), rf(scope)
+                if a.__class__ is int and b.__class__ is int and op in "+-*":
+                    return a + b if op == "+" else a - b if op == "-" else a * b
+                return me.math(op, a, b, line)
+            return arith
+        if kind == "call":
+            name, fs, line = n[1], [self.compile(x) for x in n[2]], n[3]
+            return lambda scope: me.call(name, [f(scope) for f in fs], line)
+        if kind == "of":
+            col, tf, line = n[1], self.compile(n[2]), n[3]
+            return lambda scope: me.column_of(col, tf(scope), line)
+        return lambda scope: me.eval_slow(n, scope)  # not, neg, index: rare, kept on the original path
 
     def column_of(self, col, target, line):
         if isinstance(target, dict):
@@ -4062,6 +4155,11 @@ class Interpreter:
         return out
 
     def builtin(self, name, vals, line):
+        if len(vals) == 1 and (name == "trim" or name == "lower" or name == "upper"):  # the most common cleaning steps
+            a = vals[0]
+            if a.__class__ is not str:
+                return a
+            return " ".join(a.split()) if name == "trim" else a.lower() if name == "lower" else a.upper()
         if name in FUNCS:
             lo, hi, fn = FUNCS[name]
             if not lo <= len(vals) <= hi:
