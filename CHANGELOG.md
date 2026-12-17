@@ -8,7 +8,6 @@
 - Recorded known implementation gaps: custom `ask_model` system messages are not covered by `--ai-redact`, and the local AI answer cache has no time-based expiry.
 - Documentation-only changes; no runtime behaviour or licence terms changed.
 
-
 ## 1.10.0
 
 Performance improvements to the interpreter and common data operations.
