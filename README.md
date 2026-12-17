@@ -14,7 +14,7 @@ save customers to "customers_clean.xlsx"
 
 Plain runs on Python 3.8 or newer. The interpreter is distributed as a single Python module, and the core runtime is designed to work without third-party packages.
 
-> **Project status:** Version 1.9.0. This repository describes the implementation as it exists today; planned features are not presented as implemented capabilities.
+> **Project status:** Version 1.10.0. This repository describes the implementation as it exists today; planned features are not presented as implemented capabilities.
 
 ## Contents
 
@@ -47,7 +47,7 @@ Plain is a domain-specific language, not a replacement for Python or a general-p
 
 ## Capabilities
 
-The supplied 1.9.0 source includes the following areas:
+The supplied 1.10.0 source includes the following areas:
 
 | Area | Included functionality |
 |---|---|
@@ -261,4 +261,4 @@ The Plain programming language, its syntax, interpreter (`plain.py`), documentat
 ---
 
 **Repository:** [github.com/shamiursunny/plain-lang](https://github.com/shamiursunny/plain-lang)  
-**Version:** 1.9.0
+**Version:** 1.10.0
