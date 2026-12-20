@@ -4866,11 +4866,10 @@ def doctor(policy):
     rows = [("Plain", __version__), ("Python", "%s (%s)" % (platform.python_version(), platform.python_implementation())), ("System", "%s %s" % (platform.system(), platform.machine())),
             ("Program file", os.path.abspath(__file__)), ("SQLite", sqlite3.sqlite_version), ("Working folder writable", str(os.access(".", os.W_OK))),
             ("AI provider set", "yes (%s)" % os.environ["PLAIN_AI_PROVIDER"] if os.environ.get("PLAIN_AI_PROVIDER") else "no"),
-            ("Policy file", "loaded (%s)" % ", ".join(sorted(policy)) if policy else "none"), ("Secrets folder", os.environ.get("PLAIN_SECRETS_DIR", "/run/secrets")),
+            ("Policy file", "loaded (%s)" % ", ".join(sorted(policy)) if policy else "none"), ("Secrets folder", "configured" if os.environ.get("PLAIN_SECRETS_DIR") else "default (/run/secrets)"),
             ("Memory limit support", "yes" if _has_resource() else "no (this system)")]
     for k, v in rows:
-        safe_v = "[redacted]" if k == "Secrets folder" and v not in (None, "", "none") else v
-        print("%-26s %s" % (k, safe_v))
+        print("%-26s %s" % (k, v))
     return 0
 
 
