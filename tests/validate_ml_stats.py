@@ -1,7 +1,7 @@
 """Optional check: compares Plain's data science, statistics and machine learning with scikit-learn, scipy,
 numpy and pandas.  Needs: pip install numpy scipy pandas scikit-learn
 Run from the project folder:  python tests/validate_ml_stats.py"""
-import os, sys, math, warnings
+import os, sys, math, warnings, inspect
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 warnings.filterwarnings("ignore")
 import numpy as np, pandas as pd
@@ -73,7 +73,13 @@ pr = val("predict(m, t)", m=m, t=t); chk("linear predict", pr[7], sk.predict(X)[
 # ---- logistic regression
 Xc, yc = datasets.make_classification(n_samples=400, n_features=4, n_informative=3, n_redundant=0, random_state=5)
 tc = table(Xc, yc); lm = val('fit_logistic(t, "y", ["x1","x2","x3","x4"])', t=tc)
-sl = linear_model.LogisticRegression(penalty=None, tol=1e-12, max_iter=1000).fit(Xc, yc)
+# scikit-learn 1.8 deprecated the penalty argument and later versions may remove it.
+# Use the explicit unregularised setting supported by each public constructor API.
+if "penalty" in inspect.signature(linear_model.LogisticRegression).parameters:
+    logistic_reference = linear_model.LogisticRegression(penalty=None, tol=1e-12, max_iter=1000)
+else:
+    logistic_reference = linear_model.LogisticRegression(C=float("inf"), tol=1e-12, max_iter=1000)
+sl = logistic_reference.fit(Xc, yc)
 chk("logistic intercept", lm["intercept"], sl.intercept_[0], 1e-5)
 for i in range(4): chk("logistic coef %d" % (i + 1), lm["coefficients"][i], sl.coef_[0][i], 1e-5)
 pp = val("probability(m, t)", m=lm, t=tc); chk("logistic probability", pp[3], sl.predict_proba(Xc)[3][1], 1e-6)
