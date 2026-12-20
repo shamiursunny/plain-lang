@@ -1,0 +1,57 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "serialNumber": "urn:uuid:dcb6d019-3ded-5c3f-bc52-93ff52492640",
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "plain-lang",
+      "version": "1.11.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Proprietary, All Rights Reserved"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "55cb7adfa6f9ee98f9f03421605b4ae21ad4e77a37f2e11e29d8da3d11055900"
+        }
+      ],
+      "description": "Plain: a Python-powered domain-specific language for business data jobs"
+    },
+    "tools": [
+      {
+        "name": "tools/make_sbom.py"
+      }
+    ]
+  },
+  "components": [],
+  "dependencies": [
+    {
+      "ref": "plain-lang",
+      "dependsOn": []
+    }
+  ],
+  "properties": [
+    {
+      "name": "runtime",
+      "value": "Python standard library only (Python 3.8 or newer)"
+    },
+    {
+      "name": "third-party-runtime-dependencies",
+      "value": "none"
+    },
+    {
+      "name": "build-system",
+      "value": "setuptools (declared in pyproject.toml)"
+    },
+    {
+      "name": "sbom-scope",
+      "value": "Plain application and declared runtime dependencies; Python and operating-system components are outside this file"
+    }
+  ]
+}

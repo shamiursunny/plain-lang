@@ -1,20 +1,39 @@
 # Changelog
 
-## Unreleased
+## 1.11.0
 
-- Added a jurisdictional regulatory-readiness record for the United States, United Kingdom and European Union.
-- Clarified the project's owner and copyright-holder attribution without changing the proprietary licence or its restrictions.
-- Expanded security, AI privacy, operational and human-oversight documentation.
-- Recorded known implementation gaps: custom `ask_model` system messages are not covered by `--ai-redact`, and the local AI answer cache has no time-based expiry.
-- Documentation-only changes; no runtime behaviour or licence terms changed.
+### Documentation, licence metadata and release-audit corrections
+- Restored the repository's proprietary, all-rights-reserved licence in `LICENSE` and package metadata; removed the incorrect MIT designation from the SBOM generator and generated SBOM.
+- Added a dated international regulatory-readiness review covering selected markets, law status, effective dates, product evidence and open gaps.
+- Updated security, enterprise, accuracy and release documentation to state limitations and test evidence precisely.
+- Adjusted only the `rolling_std` reference-audit tolerance to `2e-6` relative after the same two differences were reproduced on the 1.9.0 baseline; no runtime calculation was changed.
+- Fixed the repeated-job test to run its child interpreter unbuffered so its output assertion is reliable.
+
+
+Big data and enterprise controls. **Everything is additive and opt-in: existing programs behave exactly the same.**
+
+**Big data (no installs)**
+- `chunks("big.csv", 100000)` reads a file bigger than memory one piece at a time (`repeat each part in chunks(...)`); CSV and JSON lines.
+- `ingest("big.csv", "data.db#events")` copies a file of any size into SQLite, a piece at a time, all or nothing.
+- `export_query("data.db", "select ...", "out.csv")` writes a query answer straight to a file (CSV or JSON lines).
+- `--max-load-rows N` refuses loads that would not fit in memory. The release benchmark records 3,000,000 rows (82 MB) copied, summarised, re-totalled in pieces and exported in 29 s with a 180 MB peak, under a 700 MB memory limit. This specific benchmark was not independently reproduced in the current review.
+
+**Enterprise**
+- **Policy files** (`--policy`, `PLAIN_POLICY`): sandbox, offline, read-only, approved web hosts, forbidden functions, limits on AI calls, memory, time and rows, forced redaction, mandatory audit log. A policy can only tighten.
+- **Audit log** (`--audit-log`): tamper-evident, hash-chained JSON lines (files, row counts, web hosts, AI call counts, never data or secrets); `plain --verify-audit FILE`.
+- **Metrics** (`--metrics-file`): JSON or Prometheus text, including peak memory.
+- `secret()` also reads mounted secret files (`/run/secrets`, `PLAIN_SECRETS_DIR`) for Docker and Kubernetes.
+- `plain --doctor`: a health report for support.
+- Documents: `ENTERPRISE.md`, `SUPPORT.md`, `GOVERNANCE.md`, `ROADMAP.md`, `docs/BIG_DATA.md`, `docs/POLICY.md`, `docs/AUDIT.md`, `docs/THREAT_MODEL.md`. Supply chain: `sbom.cdx.json` (CycloneDX), CodeQL, dependency review, OpenSSF Scorecard and build provenance workflows (written, not yet run on GitHub).
+- 19 new tests (197 in all).
 
 ## 1.10.0
 
-Performance improvements to the interpreter and common data operations.
+Performance measurements recorded on a 200,000-row workload (best of 5 runs). Figures are specific to that workload and environment; see `ACCURACY.md` for the reference-audit tolerance and known baseline differences.
 
-- Faster expression evaluation through compiled-expression handling and caching.
-- More efficient CSV cell parsing and row-value access.
-- Performance improvements to common string, grouping, joining and deduplication operations.
+- Expressions are compiled once and reused for every row, rows reuse one scope, number tidying and group/join/unique keys are cheaper, reading numbers from files does one regex check per cell, and `trim`, `lower`, `upper` have a fast path.
+- Measured: row math, cleaning and filtering 1.78 s to 1.32 s (26% faster); loading 0.67 s to 0.61 s; join, group, sort and unique 1.39 s to 1.27 s. A column-by-column file reader was tried and measured slower, so it was not kept.
+- Larger gains (several times) would need a different table engine (for example SQLite for heavy steps); not done here.
 
 ## 1.9.0
 

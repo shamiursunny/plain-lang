@@ -1,30 +1,13 @@
 """Optional check: compares Plain's data science, statistics and machine learning with scikit-learn, scipy,
 numpy and pandas.  Needs: pip install numpy scipy pandas scikit-learn
 Run from the project folder:  python tests/validate_ml_stats.py"""
-import os, sys, math, warnings, inspect
+import os, sys, math, warnings
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 warnings.filterwarnings("ignore")
 import numpy as np, pandas as pd
 from scipy import stats
 from sklearn import datasets, metrics, linear_model, tree, ensemble, neighbors, cluster, preprocessing
 import plain
-
-def reference_logistic(unregularized=False, C=1.0, **kwargs):
-    """Build a LogisticRegression reference across scikit-learn API generations.
-
-    scikit-learn 1.10 removed the penalty argument and introduced alpha,
-    where alpha=0 is unregularised and alpha=1/C preserves the old C scale.
-    Older releases still use penalty=None and C.
-    """
-    params = inspect.signature(linear_model.LogisticRegression).parameters
-    if "alpha" in params:
-        kwargs["alpha"] = 0.0 if unregularized else 1.0 / C
-    else:
-        if unregularized:
-            kwargs["penalty"] = None
-        else:
-            kwargs["C"] = C
-    return linear_model.LogisticRegression(**kwargs)
 
 def val(expr, **names):
     it = plain.Interpreter("set r to " + expr, write=lambda x: None)
@@ -90,12 +73,12 @@ pr = val("predict(m, t)", m=m, t=t); chk("linear predict", pr[7], sk.predict(X)[
 # ---- logistic regression
 Xc, yc = datasets.make_classification(n_samples=400, n_features=4, n_informative=3, n_redundant=0, random_state=5)
 tc = table(Xc, yc); lm = val('fit_logistic(t, "y", ["x1","x2","x3","x4"])', t=tc)
-sl = reference_logistic(unregularized=True, tol=1e-12, max_iter=1000).fit(Xc, yc)
+sl = linear_model.LogisticRegression(penalty=None, tol=1e-12, max_iter=1000).fit(Xc, yc)
 chk("logistic intercept", lm["intercept"], sl.intercept_[0], 1e-5)
 for i in range(4): chk("logistic coef %d" % (i + 1), lm["coefficients"][i], sl.coef_[0][i], 1e-5)
 pp = val("probability(m, t)", m=lm, t=tc); chk("logistic probability", pp[3], sl.predict_proba(Xc)[3][1], 1e-6)
 same("logistic labels", val("predict(m, t)", m=lm, t=tc) == list(sl.predict(Xc)))
-lm2 = val('fit_logistic(t, "y", ["x1","x2","x3","x4"], 2)', t=tc); sl2 = reference_logistic(C=0.5, tol=1e-12, max_iter=1000).fit(Xc, yc)
+lm2 = val('fit_logistic(t, "y", ["x1","x2","x3","x4"], 2)', t=tc); sl2 = linear_model.LogisticRegression(C=0.5, tol=1e-12, max_iter=1000).fit(Xc, yc)
 chk("logistic penalty coef", lm2["coefficients"][0], sl2.coef_[0][0], 1e-5)
 # ---- trees, forests, neighbours
 Xt, yt = datasets.make_classification(n_samples=500, n_features=6, n_informative=4, n_redundant=0, n_classes=3, n_clusters_per_class=1, random_state=9)

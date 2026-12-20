@@ -5,346 +5,304 @@
 **Official website:** https://shamiur.com  
 **Repository:** https://github.com/shamiursunny/plain-lang  
 **Licence:** Proprietary, All Rights Reserved  
-**Review date:** 17 December 2026  
-**Status:** Technical readiness assessment; not a legal opinion or compliance certification
+**Review date:** 20 December 2026  
+**Status:** Technical screening and source register; not legal advice, a legal opinion or a compliance certification
 
-## 1. Purpose and scope
+## 1. Purpose, coverage and limits
 
-This document records the regulatory areas that may be relevant to Plain and its users in the European Union (EU), United Kingdom (UK) and United States (US). It connects those areas to the capabilities and safeguards evidenced in the current repository, identifies known gaps, and sets a review process.
+This document identifies selected current and near-term legal frameworks that may affect Plain, its distribution, and organisations that use it. It expands the previous EU, UK and US review to include Bangladesh and other significant markets. It is not an exhaustive inventory of every country's laws, local implementing rules, regulator guidance or sector-specific obligations. A market-entry or deployment decision still requires a jurisdiction-specific legal review.
 
-It is written for developers, customers, procurement reviewers, security reviewers and organisations assessing whether Plain is suitable for a particular deployment.
+The status labels used here mean:
 
-This is a product-level screening assessment, not a determination that a law applies to every distribution or use of Plain. Applicability depends on factors including where the product is offered, whether it is supplied commercially, the organisation's legal role, the data processed, the system's intended purpose and the decisions influenced by its outputs. Obtain qualified legal advice for a real deployment or market-entry decision.
+- **In force:** enacted law or binding regulation currently applicable, subject to its scope and commencement provisions.
+- **Adopted / future application:** enacted law with requirements that begin on a later date or in stages.
+- **Bill / proposal:** not law unless and until enacted and commenced.
+- **Guidance / policy:** regulator or government guidance that may inform expectations but is not, by itself, an enacted statute.
 
-## 2. Product description and role boundaries
+Applicability depends on where Plain is supplied or used, whether it is supplied commercially, the data and people affected, the intended purpose of a workflow, the role of each organisation, and whether the product is a locally installed interpreter or part of a hosted service. A software licence does not determine whether a regulatory law applies.
 
-Plain is a Python-powered domain-specific programming language (DSL) with a `.plain` syntax and interpreter. The current repository describes data handling, financial analysis, automation, statistics, lightweight machine-learning functions and optional AI integrations.
+## 2. Plain product and role boundaries
 
-The following distinctions are important:
+Plain 1.11.0 is a Python-powered domain-specific language with a `.plain` syntax and interpreter. It includes data transformation, finance and statistical functions, lightweight machine-learning functions, optional AI integrations, chunked file processing, SQLite ingestion and export, policy controls, audit logging and metrics.
 
-- **Plain as software:** the language and interpreter are distributed as a software product. Product-security, product-liability, consumer-protection and software-contract rules may be relevant depending on distribution and market.
-- **Plain as a development tool:** a person or organisation using Plain to build a workflow may be the provider or deployer of a separate AI system, depending on the law and the system's purpose.
-- **Plain's optional AI integrations:** Plain sends request content to the provider or endpoint configured by the operator. The third-party model provider has its own legal and contractual responsibilities.
-- **Plain's built-in statistical and machine-learning functions:** these can produce predictions, classifications, rankings or scores. Whether a particular use is regulated automated decision-making depends on the actual purpose, data, affected people, decision and applicable statutory definitions.
-- **Customer and operator responsibilities:** the organisation choosing the data, configuring the workflow, selecting the provider and deciding how outputs are used may have obligations that do not transfer to the software author.
+Important distinctions:
 
-Plain does not currently claim to be a general-purpose AI model, an AI Act conformity-assessed high-risk system, a certified privacy product, or a legally approved decision-making system.
+- Plain itself is a software product. Product-security, software liability, consumer-protection, intellectual-property and distribution rules may apply depending on the market and supply model.
+- A customer using Plain to build a separate workflow may become the provider, deployer, controller, processor or other regulated actor for that workflow, depending on the relevant law and facts.
+- Plain's optional AI calls send the request content needed for the selected function to the provider or endpoint configured by the operator. The external provider's own terms and legal role must be assessed.
+- Built-in statistical or ML functions may produce scores, classifications, rankings or predictions. A particular use may trigger automated-decision or high-risk AI rules even where the general-purpose language is not itself a regulated AI system in every use.
+- The owner of Plain does not automatically become the controller or provider of every customer workflow. Equally, the customer cannot assume that using a third-party language removes its own legal duties.
+
+Plain does not claim to be an AI model, a high-risk AI system that has completed a conformity assessment, a certified privacy or security product, or an approved decision-making system.
 
 ## 3. European Union
 
 ### 3.1 Artificial Intelligence Act
 
-**Primary law:** [Regulation (EU) 2024/1689 — consolidated text](https://eur-lex.europa.eu/eli/reg/2024/1689/2026-07-27/eng).
+**Primary sources:** [Regulation (EU) 2024/1689](https://eur-lex.europa.eu/eli/reg/2024/1689/2026-07-27/eng); [Regulation (EU) 2026/1744 (AI simplification / Omnibus)](https://eur-lex.europa.eu/eli/reg/2026/1744/oj); [European Commission AI Act overview](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai).
 
-The AI Act applies in stages. As at this review date:
+The AI Act is in force and applies in stages. The Commission reports that the AI simplification Regulation (EU) 2026/1744 entered into force on 27 July 2026. As at this review date, key dates include:
 
-- General provisions, AI literacy duties and prohibited-practice rules began applying on 2 February 2025, subject to the amended provisions and exceptions in the consolidated text.
-- Governance and general-purpose AI model obligations began applying on 2 August 2025, subject to the Act's transitional provisions.
-- The main application date is 2 August 2026, including relevant transparency requirements.
-- The amended timetable provides for high-risk systems under Annex III from 2 December 2027 and high-risk AI systems covered by Annex I from 2 August 2028.
-- Certain additional prohibitions introduced by amendment apply from 2 December 2026. The exact provision and transition must be checked against the current consolidated text.
+- AI literacy duties and the initial prohibited-practice rules applied from 2 February 2025, subject to the current consolidated text and later amendments.
+- Governance and general-purpose AI model obligations applied from 2 August 2025, subject to transitional provisions.
+- The Act's general application date was 2 August 2026, with exceptions and transitional rules.
+- The Commission's current timeline identifies 2 December 2027 for high-risk use cases in Annex III and 2 August 2028 for AI systems embedded in products covered by Annex I.
+- The consolidated legislation includes further amended provisions and additional prohibited practices with their own application dates. Do not rely on an older timeline or summary without checking the consolidated text.
 
-**Relevance to Plain**
+**Relevance to Plain:** optional use of a third-party model does not automatically make Plain the provider of that model. However, a Plain-based workflow may qualify as an AI system or be used in a high-risk context depending on its purpose and functionality. Classification is use-case specific. Employment, education, access to essential services, credit, insurance, healthcare, biometrics and public-sector decisions require particular scrutiny.
 
-Plain's optional model calls do not automatically make the project the provider of the underlying general-purpose AI model. However, Plain's own functionality and a workflow built with it may fall within the Act's definitions depending on its technical operation and intended purpose. A customer may become a provider or deployer of a resulting AI system.
+**Actions:** keep an inventory of AI-related features; distinguish deterministic calculations from AI systems; document intended purpose, foreseeable misuse, limitations, data assumptions and human-review instructions; assess provider/deployer roles; and do not market a workflow for a high-risk use without the required legal and conformity assessment.
 
-Plain's lightweight prediction and classification functions should receive a use-case review where they are used to influence decisions about people. Examples requiring particular care include employment, education, access to essential services, credit, insurance, healthcare and other regulated contexts.
+**Assessment:** no legal classification or AI Act conformity assessment has been completed for Plain 1.11.0.
 
-**Readiness actions**
+### 3.2 GDPR
 
-- Keep an accurate inventory of AI-related functions and distinguish deterministic statistics from AI systems.
-- Record intended purpose, reasonably foreseeable misuse, limitations, input-data assumptions and output handling for any AI-enabled feature.
-- Do not market Plain or a workflow as suitable for a high-risk use without a separate classification and conformity assessment.
-- Where transparency duties apply, the deployer or provider must ensure that the relevant user-facing notice and machine-readable disclosures are supplied.
-- Reassess the classification when functionality, intended use, integrations or marketing claims change.
+**Primary source:** [Regulation (EU) 2016/679 (GDPR)](https://eur-lex.europa.eu/eli/reg/2016/679/oj).
 
-**Current assessment:** Applicability to Plain as a product has not been legally determined. The repository's current documentation is not an AI Act conformity assessment or technical file.
+The GDPR may apply to processing in the context of an EU establishment and, in specified circumstances, to organisations outside the EU offering goods or services to people in the EU or monitoring their behaviour. Controller, processor and joint-controller roles depend on the actual processing arrangements.
 
-### 3.2 General Data Protection Regulation
+Plain can read, transform, save and transmit personal data. Data may also appear in source files, outputs, logs, state files, model files and the local AI cache. Optional AI functions may send text from a dataset to an external provider. Organisations must assess lawful basis, transparency, minimisation, accuracy, retention, security, data-subject rights, processor terms, international transfers and DPIA requirements where applicable.
 
-**Primary law:** [Regulation (EU) 2016/679 (GDPR)](https://eur-lex.europa.eu/eli/reg/2016/679/oj).
-
-The GDPR may apply whenever personal data is processed in the context of an EU establishment or, in relevant circumstances, when an organisation outside the EU offers goods or services to people in the EU or monitors their behaviour.
-
-Depending on the actual processing, an organisation may be a controller, processor or joint controller. These roles are determined by the facts and cannot be assigned solely by the product documentation.
-
-Relevant principles and duties can include lawfulness, fairness and transparency; purpose limitation; data minimisation; accuracy; storage limitation; integrity and confidentiality; accountability; data-subject rights; processor contracts; international-transfer safeguards; and a data protection impact assessment (DPIA) where processing is likely to result in high risk.
-
-**Relevance to Plain**
-
-- Plain can load, transform, save and transmit user data.
-- Optional AI functions may send text derived from files or tables to an external provider.
-- AI answers may be stored in the local `.ai-cache.json` file.
-- Logs, state files, exported reports and model files may also contain or reveal personal data.
-
-**Readiness actions**
-
-- Document the data flow and the endpoint receiving data for each AI integration.
-- Review provider terms, retention, training use, subprocessors, processing locations and transfer mechanisms before sending personal data.
-- Set retention periods for source data, logs, state files, model files and AI caches.
-- Use access controls and encryption appropriate to the deployment environment.
-- Complete a DPIA where required and support the controller's data-subject-rights processes.
-
-Pattern-based redaction is not anonymisation. The current `redact()` implementation masks selected patterns and does not reliably identify names, addresses, all identifiers or every sensitive fact.
+Pattern-based redaction is not anonymisation. It does not reliably identify all names, addresses, identifiers or sensitive facts.
 
 ### 3.3 Cyber Resilience Act
 
-**Primary law:** [Regulation (EU) 2024/2847 — Cyber Resilience Act](https://eur-lex.europa.eu/eli/reg/2024/2847/oj).
+**Primary source:** [Regulation (EU) 2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj).
 
-The CRA establishes cybersecurity requirements for products with digital elements made available on the EU market. Its main application date is 11 December 2027. Article 14 reporting obligations for actively exploited vulnerabilities and severe incidents apply from 11 September 2026. Other provisions have their own dates.
+The CRA covers products with digital elements made available on the EU market, subject to its definitions, exclusions and economic-operator rules. Article 14 reporting obligations for actively exploited vulnerabilities and severe incidents apply from 11 September 2026. The main application date is 11 December 2027.
 
-**Relevance to Plain**
+Plain is software, but the responsible manufacturer/economic operator, product scope and exact obligations must be assessed against the actual distribution and commercial model. The proprietary licence does not itself create an exemption. The CRA's specific open-source provisions are not a general exemption for proprietary software.
 
-Plain is software. Whether a particular distribution is a product with digital elements within the CRA's scope, who is the manufacturer or other economic operator, and which duties apply must be assessed against the actual distribution and commercial arrangements. The proprietary licence does not itself establish an exemption. The CRA's specific open-source provisions should not be treated as a general exemption for proprietary software.
+**Readiness actions:** determine the market and distribution model; document cybersecurity risk assessment and secure development practices; maintain a complete component/dependency inventory; define vulnerability handling and security-update processes; state a support period; retain release/test records; and prepare technical documentation if the CRA applies.
 
-**Readiness actions**
-
-- Determine the product's market-distribution model and the responsible economic operator.
-- Establish a documented cybersecurity risk assessment and secure development process.
-- Maintain a component and dependency inventory; an SBOM is a useful readiness artefact.
-- Define a vulnerability-handling process, security update process and support period.
-- Maintain technical documentation, release records and a route for security advisories.
-- Assess incident and vulnerability reporting duties and deadlines before placing an in-scope product on the EU market.
-
-**Current assessment:** The repository has a vulnerability-reporting section and several runtime safeguards, but it does not yet evidence a complete CRA technical file, SBOM, formal support-period policy or end-to-end product-security lifecycle. No CRA conformity claim is made.
+**Assessment:** the repository now contains a CycloneDX application SBOM, but it is not a complete system inventory of Python, operating-system or deployment components. The product does not yet evidence a complete CRA technical file, formal support-period commitment or independent security audit. The SBOM's licence field has been corrected for this manual package to the proprietary designation.
 
 ### 3.4 Product Liability Directive
 
-**Primary law:** [Directive (EU) 2024/2853](https://eur-lex.europa.eu/eli/dir/2024/2853/oj).
+**Primary source:** [Directive (EU) 2024/2853](https://eur-lex.europa.eu/eli/dir/2024/2853/oj) and its [7 May 2026 corrigendum](https://eur-lex.europa.eu/eli/dir/2024/2853/corrigendum/2026-05-07/oj/eng).
 
-The revised Product Liability Directive expressly includes software within the product framework. Following the 7 May 2026 corrigendum, it applies to products placed on the market or put into service after 8 December 2026. Its application and national implementation should be checked for the relevant country and distribution.
-
-**Relevance to Plain**
-
-The Directive increases the importance of accurate product information, traceable versions, quality controls, security updates and evidence of how defects are identified and addressed. It is not a software certification scheme and does not mean every software publisher automatically has the same liability position.
-
-**Readiness actions**
-
-- Keep release artefacts, test results, known limitations and change records.
-- Avoid unsupported claims about safety, accuracy, reliability or regulatory approval.
-- Document defect-reporting and update processes.
-- Review contractual terms and the distribution chain with qualified counsel.
+The revised Directive expressly addresses software within the product-liability framework. It applies to products placed on the market or put into service after 8 December 2026, subject to national transposition and the Directive's terms. This makes accurate product descriptions, release traceability, defect handling, security updates and evidence retention especially important. It is not a certification scheme.
 
 ### 3.5 Data Act
 
-**Primary law:** [Regulation (EU) 2023/2854 — Data Act](https://eur-lex.europa.eu/eli/reg/2023/2854/oj).
+**Primary source:** [Regulation (EU) 2023/2854](https://eur-lex.europa.eu/eli/reg/2023/2854/oj).
 
-The Data Act applies in stages. Certain cloud and data-processing service switching provisions apply from 12 January 2027.
-
-**Relevance to Plain**
-
-The Data Act is not currently the central regulatory issue for a locally installed interpreter. Its relevance would increase if Plain were offered as a hosted data-processing service, bundled with a cloud platform, or used in a connected-product data service. Reassess before introducing hosted services or a cloud subscription.
+The Data Act applies in stages. Certain data-processing service switching provisions apply from 12 January 2027. Its relevance to a locally installed interpreter is limited unless Plain is bundled into a hosted data-processing service, connected-product service or cloud offering. Reassess before introducing such a service.
 
 ## 4. United Kingdom
 
-### 4.1 UK GDPR and Data Protection Act 2018
+### 4.1 UK GDPR, Data Protection Act 2018 and Data (Use and Access) Act 2025
 
-**Primary sources:** [UK GDPR](https://www.legislation.gov.uk/eur/2016/679/contents) and [Data Protection Act 2018](https://www.legislation.gov.uk/ukpga/2018/12/contents).
+**Primary sources:** [UK GDPR](https://www.legislation.gov.uk/eur/2016/679/contents); [Data Protection Act 2018](https://www.legislation.gov.uk/ukpga/2018/12/contents); [Data (Use and Access) Act 2025](https://www.legislation.gov.uk/ukpga/2025/18/contents); [ICO automated decision-making guidance](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/individual-rights/rights-related-to-automated-decision-making-including-profiling/).
 
-These laws may apply where personal data is processed in the UK. Controller and processor roles depend on the real processing arrangements. Organisations should assess lawful basis, transparency, minimisation, retention, security, data-subject rights, processor contracts, international transfers and DPIA requirements.
+UK data-protection rules may apply to Plain workflows that process personal data in the UK or fall within the territorial scope of the UK GDPR. The Data (Use and Access) Act 2025 changes parts of the framework, including certain solely automated decision-making rules. Commencement is staged; check the commencement instruments and current ICO guidance for the relevant provision.
 
-The same practical data-flow issues identified for the EU GDPR apply to Plain's files, logs, state, model artefacts, AI requests and local AI cache.
+A workflow that merely organises information for later human review differs from a workflow that makes or materially determines a significant decision about a person. Operators should document the role of automation, human review, override, reconsideration, transparency and rights handling.
 
-### 4.2 Data (Use and Access) Act 2025
+### 4.2 UK AI approach
 
-**Primary law:** [Data (Use and Access) Act 2025](https://www.legislation.gov.uk/ukpga/2025/18/contents).
-
-The Act changes aspects of the UK's data-protection framework, including the rules for certain solely automated decision-making. Commencement is staged; the commencement instruments and current ICO guidance should be checked for the relevant provision. The amended framework does not remove the need for safeguards where significant decisions are made solely by automated processing. Depending on the processing, safeguards can include information, the ability to make representations, human intervention and the ability to contest a decision.
-
-**Relevance to Plain**
-
-A Plain workflow that merely organises information for later human review is different from one that makes or materially determines a significant decision about a person. Customers must assess the actual workflow, not just the name of the function used.
-
-**Readiness actions**
-
-- State whether an output is advisory, decision-supporting or used to make a decision.
-- Document human review, override, reconsideration and escalation arrangements.
-- Ensure people receive the information and rights required by the applicable law.
-- Assess whether a DPIA and additional safeguards are required.
-
-### 4.3 UK AI regulatory approach
-
-The UK has generally used a cross-sector, regulator-led approach rather than a single comprehensive AI Act equivalent to the EU AI Act. Existing legal duties remain relevant, including data protection, equality, consumer protection, product safety and sector-specific rules. Regulator principles and guidance should not be described as a universal AI certification or as a substitute for binding law.
-
-**Readiness action:** Monitor the relevant UK regulators and assess sector-specific rules when Plain is used in employment, finance, healthcare, education, insurance or public services.
+The UK has not adopted a single comprehensive AI statute equivalent to the EU AI Act in the materials reviewed for this update. Existing data-protection, equality, consumer-protection, product-safety, intellectual-property and sector-specific rules remain relevant. Regulator principles and guidance are not a universal AI certification.
 
 ## 5. United States
 
-### 5.1 Federal law and enforcement
+### 5.1 Federal and sector-specific rules
 
-The United States does not have one generally applicable federal AI statute that replaces state and sector-specific laws. Existing requirements may arise under consumer-protection, civil-rights, privacy, employment, financial-services, healthcare and other laws.
+The United States does not have one generally applicable federal AI statute that replaces state and sector-specific requirements. Depending on the workflow, relevant rules may include the FTC Act, privacy and data-security laws, civil-rights and anti-discrimination laws, employment rules, the Fair Credit Reporting Act, equal-credit rules, children's privacy rules, and healthcare confidentiality requirements such as HIPAA. The responsible organisation must assess its sector, role, data and use case.
 
-The [Federal Trade Commission Act](https://www.ftc.gov/legal-library/browse/statutes/federal-trade-commission-act) may be relevant to unfair or deceptive practices, including unsupported claims about product performance, privacy or AI capabilities. Sector-specific requirements may apply to the organisation deploying a Plain workflow.
+**Primary source:** [Federal Trade Commission Act](https://www.ftc.gov/legal-library/browse/statutes/federal-trade-commission-act).
 
-Executive orders and proposed agency policies are not equivalent to enacted statutes or final regulations. Their status and legal effect must be checked at the time of a deployment or market decision.
+Do not make unsupported claims about Plain's accuracy, security, privacy or regulatory status. Such claims can create consumer-protection and contractual risk.
 
 ### 5.2 Colorado — SB 26-189
 
-**Official source:** [Colorado SB 26-189 — Automated Decision-Making Technology](https://leg.colorado.gov/bills/SB26-189).
+**Official source:** [Colorado SB 26-189](https://leg.colorado.gov/bills/SB26-189).
 
-SB 26-189 was signed on 14 May 2026 and is scheduled to take effect on 1 January 2027. It replaces and reenacts Colorado's earlier automated-decision framework with revised requirements.
+The repository's prior legal review records SB 26-189 as signed on 14 May 2026 with a scheduled effective date of 1 January 2027. It addresses automated decision-making technology used to materially influence specified consequential decisions. Applicability depends on statutory definitions, covered decisions, actor roles and exemptions. Plain's general-purpose data functions are not automatically covered in every use, but customer workflows involving employment, education, housing, finance, insurance, healthcare or essential government services should be reviewed.
 
-The law addresses automated decision-making technology used to materially influence consequential decisions in specified areas, including employment, education, housing, financial and lending services, insurance, healthcare and essential government services. The enacted law defines the technology and the relevant actors; coverage and exemptions require legal analysis.
+### 5.3 California — CCPA automated decision-making rules
 
-The Colorado General Assembly's bill summary describes developer technical documentation that includes intended uses, categories of training data, known limitations, and instructions for appropriate use and human review. It also describes material-update notices and record-retention requirements.
+**Official sources:** [California Privacy Protection Agency regulations](https://cppa.ca.gov/regulations/); [final CCPA regulation text](https://cppa.ca.gov/regulations/pdf/ccpa_statute_eff_20260101.pdf); [CPPA implementation announcement](https://cppa.ca.gov/announcements/2025/20250923.html).
 
-**Relevance to Plain**
+The CCPA update package generally took effect on 1 January 2026. The ADMT-specific requirements for businesses using ADMT to make significant decisions must be met by 1 January 2027. Coverage depends on whether the business is subject to the CCPA, whether the relevant ADMT is used and whether the decision falls within the rules. Recheck the final regulations and effective provisions before deployment.
 
-Plain's prediction and classification capabilities could be used in ways that require analysis under this law. A general-purpose data tool is not automatically a covered ADMT in every use. The actual function, personal data, covered decision and role of the developer or deployer matter.
+### 5.4 Other states
 
-**Readiness actions**
+State laws may address privacy, automated decisions, employment, children, health, insurance, discrimination, biometrics and synthetic media. Colorado and California are not a complete nationwide assessment. Identify states where the product is offered and where affected people reside, then check enacted laws, effective dates, regulations and exemptions.
 
-- Maintain feature-level intended-use and limitation statements.
-- Record relevant training-data categories where a covered model is trained or supplied.
-- Document known risks, inappropriate uses and human-review instructions.
-- Maintain version and material-change records.
-- Support the deployer's record-keeping and consumer-facing processes where contractually and legally required.
+## 6. Bangladesh
 
-### 5.3 California — CCPA automated decision-making technology regulations
+### 6.1 Personal Data Protection Act 2026
 
-**Official source:** [California Privacy Protection Agency regulations](https://cppa.ca.gov/regulations/).
+**Primary source:** [Personal Data Protection Act 2026, Act No. 63 of 2026](https://bdlaws.minlaw.gov.bd/act-details-1692.html?lang=en).
 
-California's CCPA regulations include requirements for certain businesses using automated decision-making technology for significant decisions. The regulations specify application from 1 January 2027 for covered uses. They do not apply to every software publisher or every algorithmic feature. Applicability depends on the business being covered by the CCPA, the use of ADMT and the relevant decision.
+Bangladesh enacted the Personal Data Protection Act 2026 on 10 April 2026. The official text states that, except sections 23 and 31–35, the Act is deemed to have come into force on 6 November 2025; the excepted provisions are to commence on a date appointed by government gazette after the stated 18-month period. The Act's definitions and territorial scope should be checked against the authoritative Bangla text and any later rules or notifications.
 
-**Readiness action:** Assess the customer's CCPA status and whether a Plain workflow is used for a covered significant decision. Where applicable, support the organisation's assessment, notices, consumer rights and documentation.
+Plain may be used to process personal and financial data. A Bangladesh-based operator, data fiduciary/controller, processor or other relevant actor should assess lawful processing, consent or other legal basis, notices, data-subject rights, security, retention, cross-border transfers and any registration or governance duties that apply. This document does not determine Plain's or a customer's statutory role.
 
-### 5.4 Other US states
+### 6.2 Cyber Security Act 2026 and amendment
 
-US state requirements continue to develop and may address privacy, automated decisions, employment, children's data, chatbots, health, insurance, discrimination and deepfakes. A review of Colorado and California alone is not a nationwide assessment.
+**Primary sources:** [Cyber Security Act 2026, Act No. 81 of 2026](https://bdlaws.minlaw.gov.bd/act-print-1710.html); [Cyber Security (Amendment) Act 2026, Act No. 99 of 2026](https://bdlaws.minlaw.gov.bd/act-print-1728.html).
 
-Before a US deployment, identify the states where the product is offered and where affected individuals reside. Check enacted laws, effective dates, regulations, exemptions and enforcement developments using official state sources.
+The Cyber Security Act 2026 states that it is deemed effective from 21 May 2025. The Cyber Security (Amendment) Act 2026 was enacted on 1 July 2026 and took immediate effect. The Act addresses cybersecurity, critical information infrastructure and specified cyber offences; the amendment changes a provision of the principal Act. Operators should assess the current consolidated law and any rules, notices or designations relevant to their systems.
 
-## 6. Current implementation evidence
+For Plain, the key practical point is to prevent unauthorised access to systems and critical infrastructure, keep credentials protected, and ensure that users do not employ the language or AI tools to perform prohibited access or interference.
 
-The following table records what the current repository documents or implements. It is not a certification or a complete security audit.
+### 6.3 National AI Policy status
 
-| Area | Evidence in the current repository | Assessment |
+**Official source:** [Bangladesh National AI Policy portal](https://aipolicy.gov.bd/en).
+
+The official portal describes a committee formed on 2 November 2026 to formulate a draft National AI Policy, with a draft submission target of 15 December 2026. The portal still describes the draft as being prepared and says it will be made available when ready. On the source reviewed for this update, this is a policy-development process, not an enacted AI statute. Recheck the portal before relying on this status.
+
+## 7. Other selected markets
+
+### 7.1 China
+
+**Primary sources:** [Personal Information Protection Law (PIPL)](https://www.gov.cn/xinwen/2021-08/20/content_5632486.htm); [Interim Measures for Generative AI Services](https://www.cac.gov.cn/2023-07/13/c_1690898327029107.htm); [Deep Synthesis Provisions](https://www.cac.gov.cn/2022-12/11/c_1672221949354811.htm); [AI-generated synthetic content labelling measures](https://www.cac.gov.cn/2025-03/14/c_1743654684782215.htm).
+
+China regulates personal information, data security, cybersecurity and certain public-facing algorithmic and generative-AI services through multiple laws and administrative measures rather than a single EU-style AI Act. The generative-AI interim measures focus on services provided to the public within China; internal research and use not offering services to the public may be treated differently under the text. The AI-generated synthetic content labelling measures took effect on 1 September 2025. A local Plain installation is not automatically a regulated public-facing generative-AI service, but a service built with it may be in scope.
+
+### 7.2 Japan
+
+**Primary sources:** [Act on Promotion of Research and Development, and Utilization of AI-related Technologies (Act No. 53 of 2025)](https://www.meti.go.jp/shingikai/mono_info_service/ai_shakai_jisso/pdf/20260331_12.pdf); [Personal Information Protection Commission](https://www.ppc.go.jp/en/).
+
+Japan's AI Promotion Act was promulgated in 2025 and came fully into effect in September 2025. It establishes a national framework to promote AI research, development and use and to support trustworthy AI; it is not identical to the EU AI Act's risk-classification and conformity framework. The Act on the Protection of Personal Information (APPI), copyright law, consumer rules and sector-specific obligations remain relevant. The PDF source is government material discussing the Act; consult the enacted Japanese statute for legal interpretation.
+
+### 7.3 South Korea
+
+**Primary sources:** [AI Basic Act — official English law text](https://www.law.go.kr/lsInfoP.do?chrClsCd=010203&lsiSeq=282791&urlMode=engLsInfoR&viewCls=engLsInfoR); [Ministry of Science and ICT implementation information](https://www.msit.go.kr/eng/bbs/view.do?bbsSeqNo=42&mId=4&mPid=2&nttSeqNo=1191&sCode=eng).
+
+The AI Basic Act (Act No. 20676) took effect on 22 January 2026. It creates a national AI governance framework and includes provisions concerning safety, transparency and high-impact AI. The Ministry has stated that a grace period of at least one year will apply before administrative fines are imposed. The grace period is not a blanket exemption from all legal duties; check the Act, Enforcement Decree and current guidance.
+
+### 7.4 India
+
+**Primary sources:** [Digital Personal Data Protection Act 2023](https://www.meity.gov.in/data-protection-framework); [Digital Personal Data Protection Rules 2025 — Gazette](https://egazette.gov.in/WriteReadData/2025/267650.pdf); [India AI Governance Guidelines, Government of India](https://www.pib.gov.in/Pressreleaseshare.aspx?PRID=2186639&lang=2&reg=3).
+
+India's DPDP Act 2023 and DPDP Rules 2025 use staged commencement. The Rules specify different start dates for different provisions; do not treat every rule as immediately operative. India's AI Governance Guidelines were released on 5 November 2025 as a principle-based governance framework. Government statements describe them as guidance relying on existing laws rather than a new horizontal AI statute. Existing information-technology, privacy, consumer, intellectual-property and sector-specific laws may still apply.
+
+### 7.5 Singapore
+
+**Primary sources:** [Personal Data Protection Act 2012](https://sso.agc.gov.sg/Act/PDPA2012); [PDPC Advisory Guidelines on use of personal data in AI recommendation and decision systems](https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/advisory-guidelines-on-the-use-of-personal-data-in-ai-recommendation-and-decision-systems.pdf).
+
+Singapore's PDPA governs organisations' collection, use and disclosure of personal data. The PDPC AI advisory guidelines explain how the PDPA applies when personal data is used to develop or deploy AI recommendation and decision systems. The guidelines are regulatory guidance, not a standalone AI Act. Sector-specific rules and contracts may add obligations.
+
+### 7.6 Australia
+
+**Primary sources:** [Privacy Act 1988](https://www.legislation.gov.au/C2004A03712/latest/text); [OAIC automated decision-making transparency update, 10 December 2026](https://www.oaic.gov.au/news/media-centre/new-ai-transparency-rule-gives-australians-greater-control-over-their-data); [Australian Government AI safety announcement, 10 November 2026](https://www.pm.gov.au/media/new-australian-ai-safety-and-security-protections).
+
+From 10 December 2026, the Privacy Act's APP 1.7–1.8 transparency obligation requires regulated APP entities to include information in their privacy policies when personal information is used by a computer program to make, or substantially and directly assist with, a decision that may significantly affect an individual's rights or interests. It is not a blanket requirement for every program or every business. Australia announced a future AI safety and security legislative approach in November 2026; an announcement is not itself an enacted law. Existing privacy, consumer, discrimination, copyright and sector-specific rules remain relevant.
+
+### 7.7 Canada
+
+**Primary sources:** [Bill C-36 — LEGISinfo](https://www.parl.ca/legisinfo/en/bill/45-1/c-36); [Bill C-36 text](https://www.parl.ca/documentviewer/en/45-1/bill/C-36/first-reading); [Government of Canada announcement](https://www.canada.ca/en/innovation-science-economic-development/news/2026/06/government-of-canada-tables-new-legislation-to-protect-childrens-data-strengthen-privacy-and-build-trust-in-the-digital-economy.html).
+
+The proposed Artificial Intelligence and Data Act in former Bill C-27 did not become law. Bill C-36, introduced on 15 June 2026, proposes a new private-sector privacy framework and related amendments. The parliamentary record reviewed for this update lists it at second reading in the House of Commons; it is a bill, not enacted law. Existing federal and provincial privacy, human-rights, consumer and sector-specific laws continue to apply.
+
+### 7.8 Brazil
+
+**Primary sources:** [LGPD — Law No. 13,709/2018](https://www.gov.br/governodigital/pt-br/lgpd-pagina-do-cidadao/o-que-e-a-lgpd); [PL 2338/2023 — Chamber of Deputies status](https://www.camara.leg.br/proposicoesWeb/fichadetramitacao/?idProposicao=2487262).
+
+Brazil's LGPD is in force and applies to personal-data processing within its scope. PL 2338/2023, a proposed AI framework, was approved by the Senate and is proceeding through the Chamber of Deputies. The Chamber record reviewed on 20 December 2026 lists it as awaiting plenary deliberation and shows a plenary report presented on 16 December 2026. It is not yet an enacted AI law on the evidence reviewed here.
+
+## 8. Product evidence and open gaps in Plain 1.11.0
+
+This section distinguishes code and documentation evidence from legal conclusions.
+
+| Area | Evidence in this repository | Assessment / remaining limitation |
 |---|---|---|
-| Optional AI use | AI is disabled unless a provider is configured and an AI function is called | Implemented control; user configuration remains important |
-| AI call limits | `--ai-limit`, with zero disabling AI calls | Implemented control |
-| Offline mode | `--offline` blocks AI calls and web access through the interpreter's supported network path | Implemented control; not a substitute for OS-level network isolation |
-| Test mode | `--test` simulates AI calls and sending actions | Implemented control |
-| Pattern redaction | `redact()` and `--ai-redact` mask selected patterns | Partial control; not anonymisation and not comprehensive |
-| Prompt handling | Structured AI functions validate labels, extracted values or citations; free-text answers remain untrusted | Partial control; validation does not guarantee correctness |
-| AI provider choice | Environment variables select a provider, URL and model | Implemented configuration; provider governance is the operator's responsibility |
-| AI cache | Local JSON cache, capped at 5,000 entries | Implemented; no time-based expiry currently |
-| Logs | AI logs report host and approximate character counts rather than request text | Implemented behaviour described by the project; logs still require protection |
-| File sandbox | `--sandbox` restricts supported file access to the job folder using resolved paths | Risk-reduction control; not a complete OS sandbox |
-| Read-only mode | `--read-only` disables supported save operations | Risk-reduction control |
-| SQL | Supported SQL interface restricts queries to read-only SELECT/WITH forms | Risk-reduction control |
-| Vulnerability reporting | `SECURITY.md` directs reporters to private GitHub vulnerability reporting or private maintainer contact | Process exists; no published guaranteed response SLA |
-| Software bill of materials | No SBOM is currently evidenced in the reviewed repository files | Gap |
-| Formal product support period | Security policy says fixes go to the latest 1.x release, but no defined support duration or end-of-life policy is published | Gap |
-| Regulatory technical file | No formal AI Act or CRA technical file is evidenced | Gap; applicability first needs assessment |
+| Optional AI | AI functions require provider configuration; there is no central Plain-hosted AI service | Operator must assess the provider and data flow |
+| AI call limits | `--ai-limit`; zero disables AI calls | Implemented control, not a provider contract or data-governance process |
+| Offline and test modes | `--offline` and `--test` disable supported external calls | Not a substitute for OS/network isolation |
+| Pattern redaction | `redact()` and `--ai-redact` | Partial pattern matching, not anonymisation; custom `ask_model` system messages are not covered by the current redaction path |
+| AI cache | Local `.ai-cache.json`, limited by entry count | No time-based expiry; cached content needs access and retention controls |
+| Policy files | Can tighten safe modes, approved hosts, denied functions and resource limits; can require audit | Does not provide user accounts, identity management or role-based access control |
+| Audit log | Hash-chained JSON Lines events with a verification command | Tamper-evident, not tamper-proof; an actor able to rewrite the whole log can recompute hashes |
+| Metrics | JSON or Prometheus text metrics | Metrics are operational telemetry generated locally; operators must protect and retain them appropriately |
+| Big-data processing | Chunked CSV/JSONL, transactional SQLite ingestion and streamed query export | Not distributed processing or a cloud data warehouse |
+| SBOM | CycloneDX 1.5 application SBOM generated by `tools/make_sbom.py` | Application-level inventory; Python and OS components are outside its declared scope |
+| Vulnerability reporting | Private GitHub vulnerability reporting route or private maintainer contact in `SECURITY.md` | No guaranteed response SLA or formal support period is promised |
+| Secure development | CI, CodeQL, dependency review and Scorecard workflow definitions are present | Workflow definitions are not evidence that every workflow has run successfully |
+| Legal technical files | Regulatory readiness record and product threat model | No AI Act conformity assessment, CRA technical file or external legal opinion is claimed |
+| Independent security audit | None evidenced | Gap; do not claim independently audited or certified |
 
-## 7. Known gaps and recommended priorities
+## 9. Required actions before higher-risk or regulated use
 
-### Priority 1 — privacy and AI data handling
+1. Identify the applicable jurisdiction and statutory roles for the organisation and workflow.
+2. Map all personal and confidential data through input files, intermediate tables, logs, state, caches, model artefacts, exports and AI providers.
+3. Set retention and deletion rules for source data, audit logs, metrics, state, model files and AI cache.
+4. Review AI provider privacy terms, training use, retention, subprocessors, processing locations, international transfers and contractual safeguards.
+5. Do not rely on `--ai-redact` as anonymisation or as a complete prevention of disclosure.
+6. Validate statistical and ML outputs on representative data and document model purpose, limits, error rates and human review.
+7. Keep human review and escalation for decisions that materially affect people where required by law or risk.
+8. Protect policy files, secrets, audit logs, deployment accounts and operating-system permissions.
+9. Preserve version, configuration, test, SBOM, release and incident records.
+10. Obtain qualified legal, privacy and security advice before high-impact or regulated deployment or market entry.
 
-1. **Redaction of system messages:** `--ai-redact` currently redacts the user prompt in `ai_call`, but does not redact a custom system message passed to `ask_model(prompt, system)`. This is a code-level gap. Add regression tests and decide how to preserve the original prompt semantics before changing it.
-2. **AI cache retention:** the cache is limited by entry count but has no time-based expiry. Define a retention policy, a safe configuration mechanism and deletion behaviour. Test old cache compatibility and read-only/test modes.
-3. **Provider data-flow record:** maintain a clear provider/endpoint data-flow description and require operators to review provider retention, training use, subprocessors, data residency and transfer terms.
-4. **Redaction claims:** consistently state that pattern redaction is partial and is not anonymisation.
+## 10. Review schedule
 
-### Priority 2 — product security lifecycle
-
-1. Define the supported release line and support period, including a clear end-of-life process.
-2. Publish a vulnerability handling and coordinated-disclosure policy. Do not promise response times until the maintainer can consistently meet them.
-3. Generate and publish an SBOM or component inventory for release artefacts.
-4. Record dependency review, security-sensitive test results, release provenance and update history.
-5. Assess whether the CRA applies to each EU distribution model and prepare the required technical documentation if it does.
-
-### Priority 3 — AI accountability and customer documentation
-
-1. Publish intended-use, limitations and prohibited-use guidance for prediction, classification and AI functions.
-2. Provide customers with a way to record the model/provider, dataset categories, configuration, validation results and material changes.
-3. Explain human-review expectations and escalation paths for consequential decisions.
-4. Avoid claims of legal compliance, certification, bias-free operation or guaranteed accuracy unless supported by a specific assessment and evidence.
-
-## 8. Responsibilities when deploying Plain
-
-Before using Plain with personal or confidential data, the deploying organisation should:
-
-- Identify its role under the applicable law and document the purpose and lawful basis for processing.
-- Identify the categories of people and data involved, including sensitive or special-category data.
-- Review each external endpoint and the terms governing the data sent to it.
-- Define retention and deletion periods for source files, logs, state, model files and AI caches.
-- Restrict operating-system and repository access to authorised users.
-- Validate model performance on representative, appropriately labelled data.
-- Keep human review for decisions where law, risk or the impact on people requires it.
-- Provide notices and rights mechanisms required by the relevant jurisdiction.
-- Keep records of versions, configuration, validation, incidents and material changes.
-- Obtain legal, privacy and security review for high-impact or regulated use cases.
-
-## 9. Regulatory review schedule
-
-| Frequency or trigger | Required review |
+| Trigger | Review |
 |---|---|
-| Monthly | Check official legislative, regulator and enforcement updates in the EU, UK and US; record relevant changes |
-| Quarterly | Reassess this document, product scope, open gaps, ownership of actions and source links |
-| Every release | Review security-sensitive code changes, dependencies, test evidence, release notes and known limitations |
-| Before a new AI provider or endpoint | Review data flows, provider terms, retention, training use, subprocessors, hosting location and transfers |
-| Before a major AI or ML feature | Review intended purpose, data categories, limitations, validation, human oversight and possible AI/ADMT classification |
-| Before a hosted-service launch | Reassess GDPR/UK GDPR roles, Data Act relevance, security obligations, contracts and incident handling |
-| Before entering a new market | Conduct a jurisdiction-specific legal and product-scope assessment |
-| After a security incident or material legal amendment | Perform an out-of-cycle review and update affected documentation |
+| Monthly | Check official legislative and regulator updates in the markets where Plain is distributed or used |
+| Quarterly | Reassess this document, source links, product features and open actions |
+| Every release | Recheck licence metadata, SBOM, security-sensitive changes, tests, known limitations and release claims |
+| New AI provider or endpoint | Reassess data flow, retention, training use, subprocessors, hosting location and transfers |
+| New feature or market | Reassess intended purpose, legal roles, product classification and local rules |
+| Incident or material law change | Perform an out-of-cycle review and preserve a dated record |
 
-Each review should record the review date, reviewer, sources checked, affected features, decision, open actions and target date. Keep a dated history rather than silently overwriting material conclusions.
-
-## 10. Evidence and claims policy
-
-Plain's public documentation should distinguish:
-
-- **Implemented:** verified in the current source code and supported by relevant tests.
-- **Documented:** described in project documentation, but not necessarily independently verified.
-- **Partially implemented:** a control exists but has material limits.
-- **Planned:** not yet implemented and must not be presented as available.
-- **Not assessed:** no sufficient technical or legal assessment has been completed.
-
-A passing unit test supports only the behaviour covered by that test. It does not establish legal compliance, security against all threats, suitability for every workload or correctness of every model output.
-
-Do not use phrases such as "fully compliant", "certified", "GDPR compliant", "AI Act compliant", "CRA compliant", "bias-free" or "guaranteed secure" without a specific, current and independently supportable basis.
+Each review should record date, reviewer, sources checked, affected feature, conclusion and unresolved actions. A link to a bill or government announcement must not be treated as proof that a proposal has become law.
 
 ## 11. Official source register
 
-The links below are primary legislation or official regulator/government sources. They should be checked again during each scheduled review.
-
 ### European Union
-
-- [AI Act — consolidated Regulation (EU) 2024/1689](https://eur-lex.europa.eu/eli/reg/2024/1689/2026-07-27/eng)
-- [Cyber Resilience Act — Regulation (EU) 2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj)
-- [GDPR — Regulation (EU) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
-- [Product Liability Directive — Directive (EU) 2024/2853](https://eur-lex.europa.eu/eli/dir/2024/2853/oj)
-- [Official corrigendum dated 7 May 2026](https://eur-lex.europa.eu/eli/dir/2024/2853/corrigendum/2026-05-07/oj/eng)
-- [Official corrigendum dated 7 May 2026](https://eur-lex.europa.eu/eli/dir/2024/2853/corrigendum/2026-05-07/oj/eng)
-- [Data Act — Regulation (EU) 2023/2854](https://eur-lex.europa.eu/eli/reg/2023/2854/oj)
+- [AI Act, Regulation (EU) 2024/1689](https://eur-lex.europa.eu/eli/reg/2024/1689/2026-07-27/eng)
+- [AI simplification Regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj)
+- [Cyber Resilience Act, Regulation (EU) 2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj)
+- [GDPR, Regulation (EU) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
+- [Product Liability Directive, Directive (EU) 2024/2853](https://eur-lex.europa.eu/eli/dir/2024/2853/oj)
+- [Data Act, Regulation (EU) 2023/2854](https://eur-lex.europa.eu/eli/reg/2023/2854/oj)
 
 ### United Kingdom
-
 - [UK GDPR](https://www.legislation.gov.uk/eur/2016/679/contents)
 - [Data Protection Act 2018](https://www.legislation.gov.uk/ukpga/2018/12/contents)
 - [Data (Use and Access) Act 2025](https://www.legislation.gov.uk/ukpga/2025/18/contents)
-- [ICO guidance on automated decision-making and profiling](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/individual-rights/rights-related-to-automated-decision-making-including-profiling/)
-- [ICO guidance on data protection impact assessments](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/accountability-and-governance/data-protection-impact-assessments-dpias/)
+- [ICO automated decision-making guidance](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/individual-rights/rights-related-to-automated-decision-making-including-profiling/)
 
 ### United States
+- [FTC Act](https://www.ftc.gov/legal-library/browse/statutes/federal-trade-commission-act)
+- [Colorado SB 26-189](https://leg.colorado.gov/bills/SB26-189)
+- [California Privacy Protection Agency regulations](https://cppa.ca.gov/regulations/)
 
-- [Colorado SB 26-189 — official bill and enacted status](https://leg.colorado.gov/bills/SB26-189)
-- [Colorado Attorney General — AI and automated decision-making rulemaking](https://coag.gov/ai/)
-- [California Privacy Protection Agency — regulations](https://cppa.ca.gov/regulations/)
-- [Federal Trade Commission Act](https://www.ftc.gov/legal-library/browse/statutes/federal-trade-commission-act)
+### Bangladesh
+- [Personal Data Protection Act 2026](https://bdlaws.minlaw.gov.bd/act-details-1692.html?lang=en)
+- [Cyber Security Act 2026](https://bdlaws.minlaw.gov.bd/act-print-1710.html)
+- [Cyber Security (Amendment) Act 2026](https://bdlaws.minlaw.gov.bd/act-print-1728.html)
+- [National AI Policy portal](https://aipolicy.gov.bd/en)
 
-## 12. Ownership, licence and legal notice
+### Other selected markets
+- [China — Generative AI Interim Measures](https://www.cac.gov.cn/2023-07/13/c_1690898327029107.htm)
+- [China — AI-generated content labelling measures](https://www.cac.gov.cn/2025-03/14/c_1743654684782215.htm)
+- [Japan — AI Promotion Act government material](https://www.meti.go.jp/shingikai/mono_info_service/ai_shakai_jisso/pdf/20260331_12.pdf)
+- [South Korea — AI Basic Act](https://www.law.go.kr/lsInfoP.do?chrClsCd=010203&lsiSeq=282791&urlMode=engLsInfoR&viewCls=engLsInfoR)
+- [India — DPDP Rules 2025 Gazette](https://egazette.gov.in/WriteReadData/2025/267650.pdf)
+- [India — AI Governance Guidelines](https://www.pib.gov.in/Pressreleaseshare.aspx?PRID=2186639&lang=2&reg=3)
+- [Singapore — PDPA](https://sso.agc.gov.sg/Act/PDPA2012)
+- [Singapore — PDPC AI personal-data guidelines](https://www.pdpc.gov.sg/-/media/files/pdpc/pdf-files/advisory-guidelines/advisory-guidelines-on-the-use-of-personal-data-in-ai-recommendation-and-decision-systems.pdf)
+- [Australia — Privacy Act 1988](https://www.legislation.gov.au/C2004A03712/latest/text)
+- [Australia — OAIC ADMT transparency update](https://www.oaic.gov.au/news/media-centre/new-ai-transparency-rule-gives-australians-greater-control-over-their-data)
+- [Canada — Bill C-36 status](https://www.parl.ca/legisinfo/en/bill/45-1/c-36)
+- [Brazil — LGPD](https://www.gov.br/governodigital/pt-br/lgpd-pagina-do-cidadao/o-que-e-a-lgpd)
+- [Brazil — PL 2338/2023 status](https://www.camara.leg.br/proposicoesWeb/fichadetramitacao/?idProposicao=2487262)
 
-Plain is owned by **Shamiur Rashid Sunny**. Copyright and proprietary rights remain with Shamiur Rashid Sunny. This document does not grant any licence, assignment, transfer, permission or additional right to use, modify, distribute, commercially exploit, rebrand or create derivative licensed works from Plain.
+## 12. Ownership and legal notice
 
-The existing [LICENSE](LICENSE) remains authoritative and unchanged. Plain remains **Proprietary, All Rights Reserved**. All existing copyright notices, ownership statements and restrictions continue to apply. Nothing in this regulatory-readiness document overrides or modifies the licence.
+Plain is owned by **Shamiur Rashid Sunny**. Copyright and proprietary rights remain with Shamiur Rashid Sunny. This document grants no licence, assignment, transfer or additional permission to use, modify, distribute, commercially exploit, rebrand or create derivative licensed works from Plain.
 
-This document is technical and informational. It is not legal advice, a legal opinion, a conformity assessment, a certification, or a guarantee that Plain or any workflow built with it complies with any law. Legal applicability and compliance must be assessed for the actual product, distribution, organisation, data and use case.
+The existing `LICENSE` remains authoritative and unchanged. Plain remains **Proprietary, All Rights Reserved**. This document does not override or modify the licence.
+
+This document is technical and informational. It is not legal advice, a legal opinion, a conformity assessment, a certification or a guarantee that Plain or any workflow built with it complies with any law. Applicability and compliance must be assessed for the actual product, distribution, organisation, data and use case.
 
 ---
 
 **Maintained by:** Shamiur Rashid Sunny  
 **Official website:** https://shamiur.com  
 **Repository:** https://github.com/shamiursunny/plain-lang  
-**Last reviewed:** 17 December 2026
+**Last reviewed:** 20 December 2026

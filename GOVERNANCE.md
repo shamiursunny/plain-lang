@@ -1,0 +1,2 @@
+# Governance
+Plain is maintained by its owner (see `.github/CODEOWNERS`). Decisions are made in public issues and pull requests. Changes must keep 1.x compatible, include tests, and update the changelog and reference (see `CONTRIBUTING.md`). Releases follow `RELEASING.md`. Anyone may propose a change; maintainers may decline changes that add dependencies, break existing programs or weaken safety defaults. Conduct is governed by `CODE_OF_CONDUCT.md`.
