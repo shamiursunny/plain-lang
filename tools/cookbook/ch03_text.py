@@ -1,0 +1,11 @@
+def build(b):
+    b.chapter("Text functions", "Functions are used with brackets: `name(value, value)`. They give back a new value and never change the original.")
+    b.e("length", "How many items in a list or table, or letters in text.", 'show length("hello"), length([1, 2, 3])', "length(x)")
+    b.e("trim", "Removes extra spaces at the ends and inside (also tabs, new lines and non-breaking spaces).", 'show "[" + trim("   Ann   Lee  ") + "]"', "trim(text)")
+    b.e("lower and upper", "Changes capital letters.", 'show lower("Hello World"), upper("Hello World")', "lower(text)   upper(text)")
+    b.e("title", "Capitalises each word. Handles they\'re, O\'Brien and hyphens.", 'show title("they\'re OLD mary-jane o\'brien")', "title(text)")
+    b.e("replace", "Swaps every `old` for `new`.", 'show replace("2024-03-15", "-", "/")', "replace(text, old, new)")
+    b.e("contains", "True when the text contains a part (ignoring capitals), or a list contains a value.", 'show contains("Alice Smith", "smith"), contains([1, 2, 3], 2), contains("abc", "z")', "contains(text_or_list, part)")
+    b.e("digits", "Keeps only the digits 0 to 9. Good for phone numbers.", 'show digits("(555) 123-4567"), digits("+44 20 7946 0958")', "digits(text)")
+    b.e("split and combine", "`split` cuts text into a list. `combine` joins a list into text.", 'set parts to split("red,green,blue", ",")\nshow parts, length(parts)\nshow combine(parts, " / ")', "split(text, separator)   combine(list, separator)")
+    b.e("text", "Turns any value into text.", 'show text(42) + "!", text(true), text(3.5)', "text(value)")

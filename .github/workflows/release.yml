@@ -22,7 +22,6 @@ jobs:
         run: |
           python - <<'PY'
           import os
-          import re
           import tomllib
           import plain
 
@@ -50,6 +49,8 @@ jobs:
           python tests/challenge_suite_3.py
           python tests/ai_chaos_suite.py
           python tests/validate_ml_stats.py
+      - name: Generate application SBOM
+        run: python tools/make_sbom.py
       - name: Build distributions
         run: python -m build
       - name: Validate distributions
@@ -65,6 +66,7 @@ jobs:
             dist/*.whl
             dist/*.tar.gz
             release-assets/SHA256SUMS
+            sbom.cdx.json
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:

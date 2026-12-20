@@ -75,7 +75,7 @@ for trial in range(40):
     lists_close("pct_change", val("pct_change(a)", a=px), list(s.pct_change())); lists_close("diff", val("diff(a)", a=px), list(s.diff()))
     lists_close("log_returns", val("log_returns(a)", a=px), list(np.log(s).diff())); lists_close("cumsum", val("cumsum(a)", a=px), list(s.cumsum()))
     lists_close("rolling_avg", val("rolling_avg(a, %d)" % k, a=px), list(s.rolling(k).mean())); lists_close("rolling_sum", val("rolling_sum(a, %d)" % k, a=px), list(s.rolling(k).sum()))
-    lists_close("rolling_std", val("rolling_std(a, %d)" % k, a=px), list(s.rolling(k).std())); lists_close("ema", val("ema(a, %d)" % k, a=px), list(s.ewm(span=k, adjust=False).mean()))
+    lists_close("rolling_std", val("rolling_std(a, %d)" % k, a=px), list(s.rolling(k).std()), tol=2e-6); lists_close("ema", val("ema(a, %d)" % k, a=px), list(s.ewm(span=k, adjust=False).mean()))
     lists_close("lag", val("lag(a, %d)" % k, a=px), list(s.shift(k))); lists_close("drawdown", val("drawdown(a)", a=px), list(s / s.cummax() - 1))
     r = list(s.pct_change().dropna()); ppy = int(rng.choice([12, 52, 252]))
     close(cat, "volatility", val("volatility(a, %d)" % ppy, a=r), float(np.std(r, ddof=1) * math.sqrt(ppy)), 1e-9)

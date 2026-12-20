@@ -1,10 +1,10 @@
 # The 90 challenges
 
-`python tests/challenge_suite.py` runs 90 hard problems (9 domains x 10) whose correct answers are known **independently of Plain**: textbook values, exact fractions, brute-force recomputation, conservation rules (totals must add up, nothing may be lost) and published reference results.
+`python tests/challenge_suite.py` runs the first 90 hard problems (9 domains x 10) whose correct answers are known **independently of Plain**: textbook values, exact fractions, brute-force recomputation, conservation rules (totals must add up, nothing may be lost) and published reference results.
 
 **Result: 90 of 90 pass.**
 
-**What this does and does not show.** It shows Plain gets these hard cases right. It does not show that Plain can do anything other tools cannot: Python, R, Excel and SQL can solve every one of these too, and no test can prove 100% accuracy on every possible input. The honest claim is: correct on 90 hard problems, 6,244 random and real-data checks and 143 unit tests, with failures reported in plain words instead of wrong numbers.
+**What this does and does not show.** It shows Plain gets these hard cases right. It does not show that Plain can do anything other tools cannot: Python, R, Excel and SQL can solve every one of these too, and no test can prove 100% accuracy on every possible input. The current recorded evidence is 201 passing challenge checks across three suites (90 + 90 + 21), 197 unit tests, and 6,244 reference comparisons under the documented `rolling_std` tolerance. These are finite test results, not a guarantee of correctness for every possible input.
 
 **What the suite found while being written:** a tolerance that was too strict for Anscombe's third dataset (Plain matched numpy to every digit), and one real bug, fixed in 1.3.1: integers larger than SQLite's 64-bit limit crashed or turned into inexact decimals. They are now stored as text and stay exact.
 
@@ -282,3 +282,13 @@
 7. 20,000 nested brackets give a message, not a crash
 8. data cannot forge log lines or change what a terminal does
 9. --debug shows the technical trace; without it the user sees a short message
+
+
+## Current verification summary (Plain 1.11.0)
+
+- Challenge suite 1: 90/90 passed.
+- Challenge suite 2: 90/90 passed.
+- Challenge suite 3: 21/21 passed.
+- Total: 201 challenge checks.
+- Unit-test suite: 197 tests, verified by test class in the 1.11.0 review.
+- Reference audit: 6,244/6,244 under the documented `rolling_std` validation tolerance; see `ACCURACY.md`.

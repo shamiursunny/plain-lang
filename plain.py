@@ -12,12 +12,13 @@ Stop runaway jobs:    python plain.py myjob.plain --timeout 600
 
 Only needs Python 3.8 or newer. No installs.
 """
-__version__ = "1.10.0"
+__version__ = "1.11.0"
 
 import calendar
 import csv
 import datetime
 import decimal
+import fnmatch
 import functools
 import hashlib
 import http.client
@@ -28,6 +29,7 @@ import os
 import pathlib
 import random as _random
 import re
+import socket
 import sqlite3
 import sys
 import time
@@ -2905,7 +2907,7 @@ def f_cosine(a, line):
 
 FUNCS.update({"redact": (1, 1, f_redact), "chunk_text": (2, 3, f_chunk_text), "text_similarity": (2, 2, f_text_similarity),
               "search_text": (3, 4, f_search_text), "cosine": (2, 2, f_cosine)})
-SELF_FUNCS.update({"ask_model": (1, 2), "classify_text": (2, 3), "extract_fields": (2, 4), "embed_text": (1, 1), "answer_from": (3, 4)})
+SELF_FUNCS.update({"chunks": (2, 2), "ingest": (2, 3), "export_query": (3, 3), "ask_model": (1, 2), "classify_text": (2, 3), "extract_fields": (2, 4), "embed_text": (1, 1), "answer_from": (3, 4)})
 BUILTINS = CORE_BUILTINS | set(FUNCS) | set(SELF_FUNCS)
 AI_DEFAULT_URLS = {"anthropic": "https://api.anthropic.com/v1/messages", "openai": "https://api.openai.com/v1/chat/completions",
                    "local": "http://localhost:11434/v1/chat/completions"}
@@ -3020,6 +3022,201 @@ def redact_url(u):
     return "%s://%s%s%s%s" % (p.scheme, host, port, p.path, "?..." if p.query else "")
 
 
+
+# ------------------------------------------------------ big data, audit and policy
+def open_text(path):
+    """Opens a text file for reading, UTF-8 first and Latin-1 if the start is not valid UTF-8."""
+    enc = "utf-8-sig"
+    try:
+        with open(path, encoding=enc, newline="") as f:
+            f.read(1 << 20)
+    except UnicodeDecodeError:
+        enc = "latin-1"
+    return open(path, encoding=enc, newline="")
+
+
+def detect_delimiter(first_line):
+    best = ","
+    for d in (",", ";", "\t", "|"):
+        try:
+            if len(next(csv.reader([first_line], delimiter=d))) > len(next(csv.reader([first_line], delimiter=best))):
+                best = d
+        except (csv.Error, StopIteration):
+            pass
+    return best
+
+
+class ChunkReader:
+    """A big file read one piece at a time: repeat each part in chunks("big.csv", 50000). Memory stays small."""
+
+    def __init__(self, interp, path, shown, size, line):
+        self.interp, self.path, self.shown, self.size, self.line = interp, path, shown, size, line
+
+    def __str__(self):
+        return "[chunks of %s]" % self.shown
+
+    def parts(self):
+        interp, total, low = self.interp, 0, self.path.lower()
+        if not os.path.exists(self.path):
+            raise PlainError('I cannot open "%s". Check the name and the folder.' % self.shown, self.line)
+        try:
+            f = open_text(self.path)
+        except OSError:
+            raise PlainError('I cannot open "%s".' % self.shown, self.line)
+        with f:
+            try:
+                if low.endswith((".jsonl", ".ndjson")):
+                    rows = []
+                    for n, ln in enumerate(f, 1):
+                        if not ln.strip():
+                            continue
+                        try:
+                            item = loads_json(ln)
+                        except ValueError:
+                            raise PlainError('Line %d of "%s" is not valid JSON.' % (n, self.shown), self.line)
+                        used = set()
+                        rows.append({clean_header(k, used): ("" if v is None else v) for k, v in flatten(item).items()} if isinstance(item, dict) else item)
+                        if len(rows) >= self.size:
+                            total += len(rows)
+                            yield rows
+                            rows = []
+                    if rows:
+                        total += len(rows)
+                        yield rows
+                else:
+                    if low.endswith((".xlsx", ".xlsm", ".xls", ".json", ".db", ".sqlite", ".sqlite3")):
+                        raise PlainError("chunks() reads big CSV and JSON lines files. For a database use load ... with a query; for Excel use load.", self.line)
+                    first = f.readline()
+                    f.seek(0)
+                    reader = csv.reader(f, delimiter=detect_delimiter(first))
+                    header, used, rows = None, set(), []
+                    for r in reader:
+                        if not any(map(str.strip, r)):
+                            continue
+                        if header is None:
+                            header = [clean_header(h, used) for h in r]
+                            continue
+                        if len(r) != len(header):
+                            r = (r + [""] * len(header))[:len(header)]
+                        rows.append({h: cell(v) for h, v in zip(header, r)})
+                        if len(rows) >= self.size:
+                            total += len(rows)
+                            yield rows
+                            rows = []
+                    if rows:
+                        total += len(rows)
+                        yield rows
+            except UnicodeDecodeError:
+                raise PlainError('"%s" contains text I cannot read after about %d rows.' % (self.shown, total), self.line)
+        interp.rows_loaded += total
+        interp.files_read += 1
+        interp.audit_event("file_read", path=self.shown, rows=total, streamed=True)
+
+
+def host_allowed(policy, url):
+    """The approved-addresses rule of a policy file. No rule means every address is allowed."""
+    patterns = (policy or {}).get("allow_hosts")
+    if not patterns:
+        return True
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
+    return any(fnmatch.fnmatch(host, str(p).lower()) for p in patterns)
+
+
+class AuditLog:
+    """A tamper-evident record of what a job did: one JSON line per event, each linked to the one before by a hash.
+    It records file names, row counts, web hosts and AI call counts. It never records data or secrets."""
+
+    def __init__(self, path, job):
+        self.path, self.job = path, job
+        self.user = self._safe(lambda: __import__("getpass").getuser())
+        self.host = self._safe(socket.gethostname)
+
+    @staticmethod
+    def _safe(fn):
+        try:
+            return fn()
+        except Exception:
+            return "unknown"
+
+    def _tail(self):
+        try:
+            with open(self.path, "rb") as f:
+                f.seek(0, os.SEEK_END)
+                size = f.tell()
+                f.seek(max(0, size - 8192))
+                lines = [x for x in f.read().splitlines() if x.strip()]
+            last = json.loads(lines[-1].decode("utf-8"))
+            return last["hash"], last["seq"]
+        except (OSError, ValueError, KeyError, IndexError):
+            return "0" * 64, 0
+
+    def write(self, event, **fields):
+        lock = self.path + ".lock"
+        waited = 0.0
+        while not acquire_lock(lock, 30):  # several jobs may share one log file
+            time.sleep(0.02)
+            waited += 0.02
+            if waited > 5:
+                break
+        try:
+            prev, seq = self._tail()
+            rec = {"seq": seq + 1, "time": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "event": event, "job": self.job,
+                   "user": self.user, "host": self.host, "prev": prev}
+            rec.update(fields)
+            body = json.dumps(rec, sort_keys=True, ensure_ascii=False)
+            rec["hash"] = hashlib.sha256((prev + body).encode("utf-8")).hexdigest()
+            with open(self.path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, sort_keys=True, ensure_ascii=False) + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+        finally:
+            try:
+                os.remove(lock)
+            except OSError:
+                pass
+
+
+def verify_audit(path):
+    """Checks that no line of an audit log was changed, removed or inserted. Returns (ok, message)."""
+    prev, n = "0" * 64, 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            for n, ln in enumerate(f, 1):
+                rec = json.loads(ln)
+                h = rec.pop("hash", None)
+                if rec.get("prev") != prev or hashlib.sha256((prev + json.dumps(rec, sort_keys=True, ensure_ascii=False)).encode("utf-8")).hexdigest() != h:
+                    return False, "The log was changed at line %d." % n
+                prev = h
+    except (OSError, ValueError) as e:
+        return False, "The log could not be read (%s)." % (e,)
+    return True, "OK: %d event(s), the chain of hashes is intact." % n
+
+
+POLICY_KEYS = {"sandbox", "offline", "read_only", "allow_hosts", "deny_functions", "max_ai_calls", "force_ai_redact", "max_memory_mb",
+               "max_timeout_seconds", "max_load_rows", "audit_log", "require_audit"}
+
+
+def load_policy(path):
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            pol = json.load(f)
+    except (OSError, ValueError) as e:
+        raise ValueError("I cannot read the policy file (%s)." % e)
+    if not isinstance(pol, dict) or set(pol) - POLICY_KEYS:
+        raise ValueError("The policy file has unknown settings: %s. Allowed: %s." % (", ".join(sorted(set(pol) - POLICY_KEYS)) if isinstance(pol, dict) else "?", ", ".join(sorted(POLICY_KEYS))))
+    return pol
+
+
+def sqlite_value(v):
+    if blank(v):
+        return None
+    if isinstance(v, bool) or isinstance(v, (dict, list)):
+        return fmt(v) if not isinstance(v, (dict, list)) else json.dumps(v, ensure_ascii=False)
+    if isinstance(v, int) and not -2 ** 63 <= v < 2 ** 63:
+        return str(v)
+    return v
+
+
 class SafeRedirect(urllib.request.HTTPRedirectHandler):
     """Never send a password or key to a different site after a redirect."""
 
@@ -3038,11 +3235,15 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
 class Interpreter:
     def __init__(self, source, read=input, write=print, base_dir=".", logger=None,
                  test=False, retry_wait=1.0, timeout=0, state_path=None,
-                 sandbox=False, offline=False, read_only=False, ai_cache_path=None, ai_limit=100, ai_redact=False):
+                 sandbox=False, offline=False, read_only=False, ai_cache_path=None, ai_limit=100, ai_redact=False,
+                 audit=None, max_load_rows=0, policy=None):
         self.read, self.write = read, write
         self.limit, self.deadline, self.steps = timeout, None, 0
         self.state_path, self.state = state_path, {}
         self._cc, self._rs = {}, None
+        self.audit, self.max_load_rows, self.policy = audit, max_load_rows, policy or {}
+        self.rows_loaded = self.rows_saved = self.files_read = self.files_written = self.web_calls = self.web_retries = 0
+        self.deny = set(self.policy.get("deny_functions") or [])
         self.sandbox, self.offline, self.read_only = sandbox, offline, read_only
         self.ai_cache_path, self.ai_limit, self.ai_redact, self.ai_cache, self.ai_dirty = ai_cache_path, ai_limit, ai_redact, {}, 0
         self.ai_calls = self.ai_cached = self.ai_unclear = self.ai_unsupported = self.ai_chars = 0
@@ -3358,6 +3559,10 @@ class Interpreter:
         return {"answer": reply.strip(), "found": not not_found, "cited": cited,
                 "grounded": (not not_found) and bool(cited) and all(1 <= c <= len(hits) for c in cited)}
 
+    def audit_event(self, event, **fields):
+        if self.audit:
+            self.audit(event, **fields)
+
     def run(self):
         self.load_ai_cache()
         self.load_state()
@@ -3444,6 +3649,20 @@ class Interpreter:
             raise PlainError("%s (row %d of %s)" % (e.message, n, name), e.line)
 
     def http(self, method, url, body, auth, line, extra=None, timeout=20, attempts=3):
+        if not host_allowed(self.policy, url):
+            self.audit_event("policy_block", what="web", host=re.sub(r"^https?://([^/]+).*$", r"\1", url))
+            raise PlainError("This job may only contact approved addresses (policy). %s is not on the list." % redact_url(url), line)
+        self.web_calls += 1
+        host = re.sub(r"^https?://([^/@]*@)?([^/:]+).*$", r"\2", url)
+        try:
+            out = self.http_inner(method, url, body, auth, line, extra, timeout, attempts)
+        except PlainError:
+            self.audit_event("web_call", method=method, host=host, result="failed")
+            raise
+        self.audit_event("web_call", method=method, host=host, result="ok")
+        return out
+
+    def http_inner(self, method, url, body, auth, line, extra=None, timeout=20, attempts=3):
         if self.offline:
             raise PlainError("Web access is turned off for this job (--offline).", line)
         headers = {"User-Agent": "Plain/" + __version__}
@@ -3476,6 +3695,7 @@ class Interpreter:
             except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
                 last = "could not connect (%s)" % getattr(e, "reason", e)
             if attempt < attempts - 1:
+                self.web_retries += 1
                 self.log("trying again (%s)" % last)
                 wait = self.retry_wait * (attempt + 1)
                 try:
@@ -3485,6 +3705,122 @@ class Interpreter:
                     pass
                 time.sleep(wait)
         raise PlainError("I could not reach %s: %s." % (redact_url(url), last), line)
+
+    def fn_chunks(self, a, line):
+        """chunks("big.csv", 50000): use with repeat each. Reads a file bigger than memory one piece at a time."""
+        if not isinstance(a[0], str) or re.match(r"https?://", a[0]):
+            raise PlainError("chunks needs the name of a file on this computer, in quotes.", line)
+        size = a[1]
+        if not is_num(size) or size != int(size) or not 1 <= size <= 5000000:
+            raise PlainError("chunks needs a piece size from 1 to 5,000,000 rows, like chunks(\"big.csv\", 50000).", line)
+        return ChunkReader(self, self.path(a[0], line), a[0], int(size), line)
+
+    def fn_ingest(self, a, line):
+        """ingest("big.csv", "data.db#events"): copies a file of any size into a SQLite table, a piece at a time, all or nothing."""
+        if self.read_only:
+            raise PlainError("This job may not save files (--read-only).", line)
+        m = re.match(r"(.+\.(?:db|sqlite3?))#(.+)$", self.path(a[1], line), re.I) if isinstance(a[1], str) else None
+        if not m:
+            raise PlainError('ingest needs a target like "data.db#events".', line)
+        db, table = m.group(1), sql_ident(m.group(2), line)
+        size = a[2] if len(a) > 2 else 50000
+        reader = self.fn_chunks([a[0], size], line)
+        tmp, total, cols = table + "__plain_tmp", 0, None
+        try:
+            con = sqlite3.connect(db, isolation_level=None)
+        except sqlite3.Error as e:
+            raise PlainError('I cannot write "%s": %s' % (a[1], e), line)
+        try:
+            con.execute("BEGIN")
+            con.execute('DROP TABLE IF EXISTS "%s"' % tmp)
+            for part in reader.parts():
+                new = [k for r in part if isinstance(r, dict) for k in r if cols is None or k not in cols]
+                new = list(dict.fromkeys(new))
+                if cols is None:
+                    cols = new
+                    if not cols:
+                        raise PlainError("The file has no columns I can read.", line)
+                    con.execute('CREATE TABLE "%s" (%s)' % (tmp, ", ".join('"%s"' % c for c in cols)))
+                else:
+                    for c in new:
+                        con.execute('ALTER TABLE "%s" ADD COLUMN "%s"' % (tmp, c))
+                    cols += new
+                con.executemany('INSERT INTO "%s" VALUES (%s)' % (tmp, ",".join("?" * len(cols))), [[sqlite_value(r.get(c, "")) for c in cols] for r in part])
+                total += len(part)
+                if total % 500000 < len(part):
+                    self.log("ingest: %d rows so far" % total)
+            if cols is None:
+                raise PlainError("The file has no rows to copy.", line)
+            con.execute('DROP TABLE IF EXISTS "%s"' % table)
+            con.execute('ALTER TABLE "%s" RENAME TO "%s"' % (tmp, table))
+            con.execute("COMMIT")
+        except BaseException as e:
+            try:
+                con.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            if isinstance(e, sqlite3.Error):
+                raise PlainError("ingest could not finish: %s" % e, line)
+            raise
+        finally:
+            con.close()
+        self.rows_saved += total
+        self.files_written += 1
+        self.audit_event("file_write", path=str(a[1]), rows=total, streamed=True)
+        self.log("ingest: %d rows copied into %s" % (total, a[1]))
+        return total
+
+    def fn_export_query(self, a, line):
+        """export_query("data.db", "select ...", "out.csv"): writes the answer of a query straight to a file, however big it is."""
+        if self.read_only:
+            raise PlainError("This job may not save files (--read-only).", line)
+        if not all(isinstance(x, str) for x in a):
+            raise PlainError('export_query needs three texts: the database, a SELECT query and the file to write.', line)
+        check_select(a[1], line)
+        db, out = self.path(a[0], line), self.path(a[2], line)
+        if not os.path.exists(db):
+            raise PlainError('I cannot open "%s". Check the name and the folder.' % a[0], line)
+        tmp, total, jsonl = out + ".tmp", 0, out.lower().endswith((".jsonl", ".ndjson"))
+        if not jsonl and not out.lower().endswith(".csv"):
+            raise PlainError("export_query writes .csv or .jsonl files.", line)
+        try:
+            con = sqlite3.connect(pathlib.Path(db).resolve().as_uri() + "?mode=ro", uri=True)
+            try:
+                cur = con.execute(a[1])
+                used = set()
+                names = [clean_header(d[0], used) for d in (cur.description or [])]
+                with open(tmp, "w", encoding="utf-8" if jsonl else "utf-8-sig", newline="") as f:
+                    w = None if jsonl else csv.writer(f)
+                    if w:
+                        w.writerow(names)
+                    while True:
+                        batch = cur.fetchmany(20000)
+                        if not batch:
+                            break
+                        for row in batch:
+                            vals = ["" if v is None else v for v in row]
+                            if jsonl:
+                                f.write(json.dumps(dict(zip(names, vals)), ensure_ascii=False, default=str) + "\n")
+                            else:
+                                w.writerow([csv_safe(v) for v in vals])
+                        total += len(batch)
+            finally:
+                con.close()
+            os.replace(tmp, out)
+        except sqlite3.Error as e:
+            raise PlainError("The database could not be read: %s" % e, line)
+        except OSError as e:
+            raise PlainError('I cannot write "%s": %s' % (a[2], e.strerror or e), line)
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+        self.rows_saved += total
+        self.files_written += 1
+        self.audit_event("file_write", path=str(a[2]), rows=total, streamed=True)
+        return total
 
     def web_address(self, url, what, line):
         if not isinstance(url, str) or not re.match(r"https?://", url):
@@ -3582,6 +3918,15 @@ class Interpreter:
         return rows
 
     def read_table(self, src, auth, line):
+        rows = self.read_table_inner(src, auth, line)
+        if self.max_load_rows and len(rows) > self.max_load_rows:
+            raise PlainError('This file has %d rows, more than the limit of %d for loading into memory (--max-load-rows). Use chunks("file", 50000) to process it in pieces, or ingest("file", "data.db#table") to put it in a database.' % (len(rows), self.max_load_rows), line)
+        self.rows_loaded += len(rows)
+        self.files_read += 1
+        self.audit_event("file_read", path=redact_url(src) if re.match(r"https?://", str(src)) else str(src), rows=len(rows))
+        return rows
+
+    def read_table_inner(self, src, auth, line):
         path = self.path(src, line)
         file_path, sheet = split_sheet(path)
         if re.search(r"\.xls($|\?)", file_path, re.I):
@@ -3670,6 +4015,13 @@ class Interpreter:
         return rows
 
     def write_table(self, value, path, line):
+        self.write_table_inner(value, path, line)
+        n = len(value) if isinstance(value, list) else 1
+        self.files_written += 1
+        self.rows_saved += n
+        self.audit_event("file_write", path=str(path), rows=n)
+
+    def write_table_inner(self, value, path, line):
         if self.read_only:
             raise PlainError("This job may not save files (--read-only).", line)
         full, sheet = split_sheet(self.path(path, line))
@@ -3793,7 +4145,12 @@ class Interpreter:
         elif kind == "each":
             _, name, seq, body, no = s
             items = self.eval(seq, scope)
-            if not isinstance(items, (list, str)):
+            if isinstance(items, ChunkReader):  # a big file, one piece at a time
+                for part in items.parts():
+                    scope.vars[name] = part
+                    self.run_block(body, scope)
+                items = []
+            elif not isinstance(items, (list, str)):
                 raise PlainError("I can only go through a list or text, but got %s." % describe(items), no)
             for item in list(items):
                 scope.vars[name] = item
@@ -3890,8 +4247,12 @@ class Interpreter:
                         row[col] = self.row_value(value, row, scope, tname, n)
         elif kind == "send":
             _, msg, url, no = s
+            if "send" in self.deny:
+                raise PlainError("\"send\" is not allowed in this environment (policy).", no)
             self.post(self.eval(msg, scope), self.eval(url, scope), no, "send")
         elif kind == "alert":
+            if "alert" in self.deny:
+                raise PlainError("\"alert\" is not allowed in this environment (policy).", s[2])
             url = self.eval(s[1], scope)
             if not isinstance(url, str) or not re.match(r"https?://", url):
                 raise PlainError("alert needs a web address that starts with https://", s[2])
@@ -4115,6 +4476,9 @@ class Interpreter:
         return norm(r)
 
     def call(self, name, vals, line):
+        if self.deny and name in self.deny:
+            self.audit_event("policy_block", what="function", name=name)
+            raise PlainError('"%s" is not allowed in this environment (policy).' % name, line)
         if name in SELF_FUNCS and name not in self.funcs:
             lo, hi = SELF_FUNCS[name]
             if not lo <= len(vals) <= hi:
@@ -4248,6 +4612,12 @@ class Interpreter:
             return datetime.date.today().strftime("%Y-%m-%d")
         if name == "secret":
             value = os.environ.get(fmt(a))
+            if value is None and re.fullmatch(r"[A-Za-z0-9_.\-]+", fmt(a)):  # secrets mounted as files (Docker, Kubernetes)
+                try:
+                    with open(os.path.join(os.environ.get("PLAIN_SECRETS_DIR", "/run/secrets"), fmt(a)), encoding="utf-8") as sf:
+                        value = sf.read().strip()
+                except OSError:
+                    value = None
             if value is None:
                 raise PlainError('There is no secret called "%s". Set it first, for example: '
                                  'setx %s value (Windows) or export %s=value (Mac/Linux).' % (fmt(a), fmt(a), fmt(a)), line)
@@ -4311,6 +4681,12 @@ Use:  plain myjob.plain                 run a job
       plain myjob.plain --ai-limit 100  the most AI model calls one run may make (0 = AI off)
       plain myjob.plain --ai-redact     mask emails, cards, phones and similar before any text goes to a model
       plain myjob.plain --debug         show technical details if something unexpected happens
+      plain myjob.plain --audit-log audit.jsonl   keep a tamper-evident record of what the job did
+      plain myjob.plain --metrics-file m.json     write run numbers for dashboards (.prom for Prometheus)
+      plain myjob.plain --policy policy.json      enforce your organisation's rules (they can only tighten)
+      plain myjob.plain --max-load-rows 5000000   refuse loads that would not fit in memory
+      plain --verify-audit audit.jsonl            check that an audit log was not changed
+      plain --doctor                              a health report for support
       plain --version
 
 (If you did not install it, use: python plain.py myjob.plain)
@@ -4356,7 +4732,7 @@ def send_ping(url, log):
     log("could not reach the ping address " + redact_url(url))
 
 
-def run_file(path, test=False, timeout=0, check=False, ping=None, **opts):
+def run_file_inner(path, test, timeout, check, ping, _audit, _policy, _holder, **opts):
     """Runs one program once. Returns 0 on success, 1 on failure, 3 if skipped."""
     try:
         with open(path, encoding="utf-8-sig") as f:
@@ -4373,7 +4749,8 @@ def run_file(path, test=False, timeout=0, check=False, ping=None, **opts):
     try:
         it = Interpreter(source, write=safe_print, base_dir=os.path.dirname(os.path.abspath(path)),
                          logger=log, test=test, timeout=timeout, state_path=base + ".state.json",
-                         ai_cache_path=base + ".ai-cache.json", **opts)
+                         ai_cache_path=base + ".ai-cache.json", audit=(_audit.write if _audit else None), policy=_policy, **opts)
+        _holder["it"] = it
         if check:
             print("OK: %s has %d top-level statements and no mistakes I can find." % (path, len(it.program)))
             return 0
@@ -4385,11 +4762,12 @@ def run_file(path, test=False, timeout=0, check=False, ping=None, **opts):
             log("TEST MODE: nothing will be sent")
         it.run()
         log("finished in %.1f seconds" % (time.time() - started))
-        if ping and not test and not opts.get("offline"):
+        if ping and not test and not opts.get("offline") and host_allowed(_policy, ping):
             send_ping(ping, log)
         return 0
     except PlainError as e:
         where = "line %s" % e.line if e.line else "the program"
+        _holder["error"] = "%s: %s" % (where, e.message)
         print("\nOops! Problem on %s:" % where, file=sys.stderr)
         if e.line and 0 < e.line <= len(src_lines):
             print("    " + src_lines[e.line - 1].strip(), file=sys.stderr)
@@ -4409,6 +4787,7 @@ def run_file(path, test=False, timeout=0, check=False, ping=None, **opts):
         if DEBUG:
             import traceback
             traceback.print_exc()
+        _holder["error"] = "unexpected: %s: %s" % (type(e).__name__, e)
         print("\nOops! Something unexpected went wrong: %s: %s" % (type(e).__name__, e), file=sys.stderr)
         log("FAILED unexpectedly: %s: %s" % (type(e).__name__, e))
         if it:
@@ -4420,6 +4799,95 @@ def run_file(path, test=False, timeout=0, check=False, ping=None, **opts):
                 os.remove(base + ".lock")
             except OSError:
                 pass
+
+
+def write_metrics(path, job, status, code, seconds, c):
+    """Numbers about one run, for dashboards: JSON, or Prometheus text when the file name ends in .prom."""
+    peak = None
+    try:
+        import resource
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        peak = round(rss / (1024 * 1024.0 if sys.platform == "darwin" else 1024.0), 1)
+    except (ImportError, OSError, ValueError):
+        pass
+    data = dict(c, job=job, status=status, exit_code=code, seconds=round(seconds, 3), finished=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), version=__version__)
+    if peak is not None:
+        data["peak_memory_mb"] = peak
+    if path.lower().endswith(".prom"):
+        lab = '{job="%s"}' % job.replace('"', "")
+        lines = ["plain_job_success%s %d" % (lab, 1 if status == "success" else 0), "plain_job_exit_code%s %d" % (lab, code), "plain_job_duration_seconds%s %s" % (lab, round(seconds, 3)),
+                 "plain_job_finished_timestamp_seconds%s %d" % (lab, int(time.time()))]
+        lines += ["plain_%s%s %s" % (k, lab, v) for k, v in c.items()] + (["plain_peak_memory_mb%s %s" % (lab, peak)] if peak is not None else [])
+        text = "\n".join(lines) + "\n"
+    else:
+        text = json.dumps(data, indent=2) + "\n"
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except OSError:
+        print("Warning: I could not write the metrics file.", file=sys.stderr)
+
+
+def run_file(path, test=False, timeout=0, check=False, ping=None, **opts):
+    """Runs one program once, with the optional audit log, metrics file and policy. Returns 0 worked, 1 failed, 3 skipped."""
+    audit_path, metrics_path, policy = opts.pop("audit_path", None), opts.pop("metrics_path", None), opts.pop("policy", None)
+    started, holder, job = time.time(), {}, os.path.basename(path)
+    audit = None
+    if audit_path and not check:
+        audit = AuditLog(audit_path, job)
+        try:
+            with open(path, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            digest = ""
+        flags = {k: opts[k] for k in ("sandbox", "offline", "read_only", "ai_redact", "ai_limit", "max_load_rows") if k in opts}
+        flags.update(test=test, timeout=timeout)
+        audit.write("job_start", version=__version__, program_sha256=digest, flags=flags, policy=bool(policy), python=sys.version.split()[0], platform=sys.platform, pid=os.getpid())
+    code = run_file_inner(path, test, timeout, check, ping, audit, policy, holder, **opts)
+    if check:
+        return code
+    it = holder.get("it")
+    counters = dict(rows_loaded=getattr(it, "rows_loaded", 0), rows_saved=getattr(it, "rows_saved", 0), files_read=getattr(it, "files_read", 0), files_written=getattr(it, "files_written", 0),
+                    web_calls=getattr(it, "web_calls", 0), web_retries=getattr(it, "web_retries", 0), ai_calls=getattr(it, "ai_calls", 0), ai_cached=getattr(it, "ai_cached", 0),
+                    rows_removed=len(it.globals.vars.get("removed", [])) if it and isinstance(it.globals.vars.get("removed"), list) else 0)
+    status = {0: "success", 3: "skipped"}.get(code, "failed")
+    if audit:
+        audit.write("job_end", status=status, exit_code=code, seconds=round(time.time() - started, 3), error=holder.get("error", "")[:300], **counters)
+    if metrics_path:
+        write_metrics(metrics_path, job, status, code, time.time() - started, counters)
+    return code
+
+
+def doctor(policy):
+    """A health report for support: what this installation can and cannot do."""
+    import platform
+    rows = [("Plain", __version__), ("Python", "%s (%s)" % (platform.python_version(), platform.python_implementation())), ("System", "%s %s" % (platform.system(), platform.machine())),
+            ("Program file", os.path.abspath(__file__)), ("SQLite", sqlite3.sqlite_version), ("Working folder writable", str(os.access(".", os.W_OK))),
+            ("AI provider set", "yes (%s)" % os.environ["PLAIN_AI_PROVIDER"] if os.environ.get("PLAIN_AI_PROVIDER") else "no"),
+            ("Policy file", "loaded (%s)" % ", ".join(sorted(policy)) if policy else "none"), ("Secrets folder", "configured" if os.environ.get("PLAIN_SECRETS_DIR") else "default (/run/secrets)"),
+            ("Memory limit support", "yes" if _has_resource() else "no (this system)")]
+    for k, v in rows:
+        print("%-26s %s" % (k, v))
+    return 0
+
+
+def _has_resource():
+    try:
+        import resource  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def apply_memory(mb):
+    try:
+        import resource
+        limit = int(float(mb) * 1024 * 1024)
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    except (ImportError, OSError, ValueError):
+        print("--memory is not supported on this system, so it is ignored.")
 
 
 def load_env_file(path):
@@ -4451,6 +4919,7 @@ def main(argv):
             pass
     global DEBUG
     args, files, every, test, check, timeout, ping, opts = argv[1:], [], None, False, False, 0, None, {}
+    memory_mb, policy_files, want_doctor = None, [], False
     i = 0
     while i < len(args):
         a = args[i]
@@ -4482,14 +4951,33 @@ def main(argv):
         elif a == "--memory":
             i += 1
             try:
-                import resource
-                limit = int(float(args[i]) * 1024 * 1024)
-                resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+                memory_mb = float(args[i])
+                if memory_mb <= 0:
+                    raise ValueError
             except (IndexError, ValueError):
                 print("Use it like this: --memory 2000   (megabytes)")
                 return 2
-            except (ImportError, OSError):
-                print("--memory is not supported on this system, so it is ignored.")
+        elif a in ("--audit-log", "--metrics-file", "--policy", "--verify-audit"):
+            i += 1
+            if i >= len(args):
+                print("Use it like this: %s FILE" % a)
+                return 2
+            if a == "--verify-audit":
+                ok, msg = verify_audit(args[i])
+                print(msg)
+                return 0 if ok else 1
+            {"--audit-log": lambda v: opts.__setitem__("audit_path", v), "--metrics-file": lambda v: opts.__setitem__("metrics_path", v), "--policy": lambda v: policy_files.append(v)}[a](args[i])
+        elif a == "--max-load-rows":
+            i += 1
+            try:
+                opts["max_load_rows"] = int(args[i])
+                if opts["max_load_rows"] <= 0:
+                    raise ValueError
+            except (IndexError, ValueError):
+                print("Use it like this: --max-load-rows 5000000   (the most rows one load may bring into memory)")
+                return 2
+        elif a == "--doctor":
+            want_doctor = True
         elif a == "--ping":
             i += 1
             if i >= len(args) or not re.match(r"https?://", args[i]):
@@ -4520,6 +5008,40 @@ def main(argv):
         else:
             files.append(a)
         i += 1
+    policy = None
+    if os.environ.get("PLAIN_POLICY") and not policy_files:
+        policy_files.append(os.environ["PLAIN_POLICY"])
+    if policy_files:
+        try:
+            policy = load_policy(policy_files[0])
+        except ValueError as e:
+            print(e)
+            return 2
+        for k in ("sandbox", "offline", "read_only"):  # a policy can only make the rules stricter, never looser
+            if policy.get(k):
+                opts[k] = True
+        if policy.get("force_ai_redact"):
+            opts["ai_redact"] = True
+        if policy.get("max_ai_calls") is not None:
+            opts["ai_limit"] = min(opts.get("ai_limit", 100), int(policy["max_ai_calls"]))
+        if policy.get("max_timeout_seconds"):
+            cap = float(policy["max_timeout_seconds"])
+            timeout = min(timeout, cap) if timeout else cap
+        if policy.get("max_load_rows"):
+            cap = int(policy["max_load_rows"])
+            opts["max_load_rows"] = min(opts["max_load_rows"], cap) if opts.get("max_load_rows") else cap
+        if policy.get("max_memory_mb"):
+            memory_mb = min(memory_mb, float(policy["max_memory_mb"])) if memory_mb else float(policy["max_memory_mb"])
+        if policy.get("audit_log"):
+            opts["audit_path"] = policy["audit_log"]
+        if policy.get("require_audit") and not opts.get("audit_path"):
+            print("This environment requires an audit log. Add --audit-log FILE.")
+            return 2
+        opts["policy"] = policy
+    if memory_mb:
+        apply_memory(memory_mb)
+    if want_doctor:
+        return doctor(policy)
     if len(files) != 1:
         print(USAGE % __version__)
         return 0 if not args else 2

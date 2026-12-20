@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import zipfile
 
@@ -1663,6 +1664,219 @@ class TestRecordedRealReplies(Base):
         it.run()
         self.assertEqual(it.globals.vars["r"], e["expect"])
         self.assertEqual(it.ai_unsupported, 0)
+
+class TestBigData(Base):
+    def big_csv(self, n, name="big.csv"):
+        with open(os.path.join(self.dir, name), "w", encoding="utf-8", newline="") as f:
+            f.write("Order ID,Region,Amount\n")
+            for i in range(n):
+                f.write("%d,%s,%s\n" % (i, "NSEW"[i % 4], i % 97 + 0.5))
+
+    def test_chunks_give_the_same_totals_as_loading_everything(self):
+        self.big_csv(30000)
+        out = self.run_plain('load t from "big.csv"\nset a to sum(amount of t)\nset n to 0\nset b to 0\nset parts to 0\n'
+                             'repeat each part in chunks("big.csv", 4000)\n    set parts to parts + 1\n    set n to n + length(part)\n    set b to b + sum(amount of part)\nshow a = b, n, parts')
+        self.assertEqual(out, ["true 30000 8"])  # 7 full pieces and one of 2,000
+
+    def test_chunks_jsonl_latin1_blank_rows_and_ragged_rows(self):
+        self.write("a.jsonl", '{"A B": 1}\n\n{"A B": 2, "x": {"y": 3}}\n')
+        self.assertEqual(self.run_plain('repeat each p in chunks("a.jsonl", 1)\n    show p'), ["a_b\n---\n1", "a_b  x_y\n---  ---\n2    3"])
+        with open(os.path.join(self.dir, "l.csv"), "wb") as f:
+            f.write("name,n\nJos\xe9,1\n\nAna,2,extra\nBo\n".encode("latin-1"))
+        self.run_plain('set got to []\nrepeat each p in chunks("l.csv", 10)\n    set got to got + p')
+        self.assertEqual(self.it.globals.vars["got"], [{"name": "Jos\xe9", "n": 1}, {"name": "Ana", "n": 2}, {"name": "Bo", "n": ""}])
+
+    def test_chunks_refuse_what_they_cannot_read(self):
+        self.fails('repeat each p in chunks("x.csv", 0)\n    show 1', "piece size", 1)
+        self.fails('repeat each p in chunks("https://example.com/x.csv", 10)\n    show 1', "file on this computer", 1)
+        self.fails('repeat each p in chunks("nope.csv", 10)\n    show 1', "cannot open", 1)
+        self.write("b.xlsx", "x")
+        self.fails('repeat each p in chunks("b.xlsx", 10)\n    show 1', "big CSV", 1)
+        self.fails('show length(chunks("a.csv", 10))', "length works", 1)
+
+    def test_ingest_then_query_matches_loading_in_memory(self):
+        self.big_csv(50000)
+        out = self.run_plain('set n to ingest("big.csv", "w.db#orders")\nshow n\n'
+                             'load g from "w.db" with "select region, count(*) as n, sum(amount) as total from orders group by region order by region"\n'
+                             'load t from "big.csv"\ngroup t by region into h\nsort h by region\nshow g = h')
+        self.assertEqual(out[0], "50000")
+        got, want = self.it.globals.vars["g"], self.it.globals.vars["h"]
+        self.assertEqual([(r["region"], r["n"], round(r["total"], 6)) for r in got], [(r["region"], r["count"], round(r["amount"], 6)) for r in want])
+
+    def test_ingest_is_all_or_nothing_and_replaces_the_table(self):
+        self.big_csv(1000)
+        self.run_plain('show ingest("big.csv", "w.db#orders")')
+        with open(os.path.join(self.dir, "bad.csv"), "wb") as f:
+            f.write(b"a,b\n" + b"1,x\n" * 300000 + b"2,\xff\xfe\n")
+        self.fails('show ingest("bad.csv", "w.db#orders", 100000)', "cannot read", 1)
+        self.assertEqual(self.run_plain('load t from "w.db" with "select count(*) as n from orders"\nshow n of t[1]'), ["1000"])
+        import sqlite3
+        con = sqlite3.connect(os.path.join(self.dir, "w.db"))
+        self.assertEqual({r[0] for r in con.execute("select name from sqlite_master")}, {"orders"})  # no half-made table left behind
+        con.close()
+        self.write("s.csv", "id\n1\n2\n")
+        self.run_plain('show ingest("s.csv", "w.db#orders")')
+        self.assertEqual(self.run_plain('load t from "w.db#orders"\nshow length(t)'), ["2"])
+
+    def test_ingest_json_lines_with_changing_columns_and_big_numbers(self):
+        self.write("a.jsonl", '{"id": 12345678901234567890}\n{"id": 7, "extra": "x"}\n')
+        self.run_plain('show ingest("a.jsonl", "w.db#t", 1)\nload t from "w.db#t"')
+        self.assertEqual(self.it.globals.vars["t"], [{"id": "12345678901234567890", "extra": ""}, {"id": 7, "extra": "x"}])
+
+    def test_ingest_obeys_read_only_and_sandbox_and_names(self):
+        self.write("s.csv", "id\n1\n")
+        self.fails('show ingest("s.csv", "w.db#t")', "--read-only", 1, read_only=True)
+        self.fails('show ingest("s.csv", "../w.db#t")', "--sandbox", 1, sandbox=True)
+        self.fails('show ingest("s.csv", "w.csv")', 'target like "data.db#events"', 1)
+
+    def test_export_query_streams_a_big_result_to_a_file(self):
+        self.big_csv(40000)
+        self.run_plain('show ingest("big.csv", "w.db#orders")\nshow export_query("w.db", "select region, count(*) as n from orders group by region order by region", "out.csv")')
+        self.assertEqual(self.read_csv("out.csv"), [["region", "n"], ["E", "10000"], ["N", "10000"], ["S", "10000"], ["W", "10000"]])
+        self.assertEqual(self.run_plain('show export_query("w.db", "select order_id from orders", "all.jsonl")'), ["40000"])
+        with open(os.path.join(self.dir, "all.jsonl"), encoding="utf-8") as f:
+            self.assertEqual(sum(1 for _ in f), 40000)
+        self.fails('show export_query("w.db", "drop table orders", "x.csv")', "Only SELECT", 1)
+        self.fails('show export_query("w.db", "select 1", "x.txt")', ".csv or .jsonl", 1)
+        self.assertFalse([f for f in os.listdir(self.dir) if f.endswith(".tmp")])
+
+    def test_max_load_rows_protects_memory(self):
+        self.big_csv(1000)
+        self.fails('load t from "big.csv"', "chunks", 1, max_load_rows=500)
+        self.assertEqual(self.run_plain('load t from "big.csv"\nshow length(t)', max_load_rows=5000), ["1000"])
+
+    def test_a_600000_row_file_is_processed_inside_a_small_memory_limit(self):
+        try:
+            import resource  # noqa: F401
+        except ImportError:
+            self.skipTest("memory limits need Linux or Mac")
+        self.big_csv(600000)
+        job = self.write("j.plain", 'show ingest("big.csv", "w.db#o")\nload g from "w.db" with "select region, count(*) as n, round(sum(amount), 1) as total from o group by region order by region"\nshow g\n')
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "plain.py"), job, "--memory", "400"], capture_output=True, text=True, cwd=self.dir, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stderr[-300:])
+        self.assertIn("600000", r.stdout)
+        self.assertIn("150000", r.stdout)
+
+
+class TestEnterprise(Base):
+    def cli(self, *args, env=None):
+        e = dict(os.environ, **(env or {}))
+        return subprocess.run([sys.executable, os.path.join(ROOT, "plain.py")] + list(args), capture_output=True, text=True, cwd=self.dir, env=e, timeout=120)
+
+    def policy(self, **kw):
+        return self.write("policy.json", json.dumps(kw))
+
+    def test_audit_log_is_a_tamper_evident_chain_without_data_or_secrets(self):
+        self.write("c.csv", "name\nTopSecretPerson\n")
+        job = self.write("j.plain", 'load t from "c.csv"\nsave t to "o.csv"\nshow length(t)\n')
+        log = os.path.join(self.dir, "audit.jsonl")
+        self.assertEqual(self.cli(job, "--audit-log", log).returncode, 0)
+        self.assertEqual(self.cli(job, "--audit-log", log).returncode, 0)  # a second run continues the same chain
+        events = [json.loads(x) for x in open(log, encoding="utf-8")]
+        self.assertEqual([e["event"] for e in events], ["job_start", "file_read", "file_write", "job_end"] * 2)
+        self.assertEqual((events[0]["version"], events[1]["rows"], events[3]["status"], len(events[0]["program_sha256"])), (plain.__version__, 1, "success", 64))
+        self.assertNotIn("TopSecretPerson", open(log, encoding="utf-8").read())
+        self.assertEqual(self.cli("--verify-audit", log).returncode, 0)
+        lines = open(log, encoding="utf-8").read().splitlines()
+        for broken in ([lines[0]] + [lines[1].replace('"rows": 1', '"rows": 9')] + lines[2:], lines[:2] + lines[3:], lines[1:]):
+            open(log, "w", encoding="utf-8").write("\n".join(broken) + "\n")
+            r = self.cli("--verify-audit", log)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("changed at line", r.stdout)
+
+    def test_audit_records_failures_and_web_hosts_but_not_keys(self):
+        s = Server(lambda m, p, n: (200, {}, b"{}"))
+        self.addCleanup(s.stop)
+        job = self.write("j.plain", 'set r to fetch("%s/x?token=SECRETVALUE")\nshow 1 / 0\n' % s.url)
+        log = os.path.join(self.dir, "audit.jsonl")
+        self.assertEqual(self.cli(job, "--audit-log", log).returncode, 1)
+        text = open(log, encoding="utf-8").read()
+        events = [json.loads(x) for x in text.splitlines()]
+        self.assertEqual([e["event"] for e in events], ["job_start", "web_call", "job_end"])
+        self.assertEqual((events[1]["host"], events[1]["result"], events[2]["status"]), ("127.0.0.1", "ok", "failed"))
+        self.assertIn("divide by zero", events[2]["error"])
+        self.assertNotIn("SECRETVALUE", text)
+
+    def test_metrics_files(self):
+        self.write("c.csv", "a\n1\n2\n")
+        job = self.write("j.plain", 'load t from "c.csv"\nkeep t where a > 1\nsave t to "o.csv"\n')
+        self.assertEqual(self.cli(job, "--metrics-file", os.path.join(self.dir, "m.json")).returncode, 0)
+        m = json.load(open(os.path.join(self.dir, "m.json")))
+        self.assertEqual((m["status"], m["rows_loaded"], m["rows_saved"], m["rows_removed"], m["exit_code"]), ("success", 2, 1, 1, 0))
+        self.assertGreaterEqual(m["seconds"], 0)
+        self.cli(job, "--metrics-file", os.path.join(self.dir, "m.prom"))
+        prom = open(os.path.join(self.dir, "m.prom")).read()
+        self.assertIn('plain_job_success{job="j.plain"} 1', prom)
+        self.assertIn('plain_rows_loaded{job="j.plain"} 2', prom)
+        bad = self.write("bad.plain", "show 1 / 0\n")
+        self.cli(bad, "--metrics-file", os.path.join(self.dir, "b.json"))
+        self.assertEqual(json.load(open(os.path.join(self.dir, "b.json")))["status"], "failed")
+
+    def test_policy_can_only_tighten_and_cannot_be_switched_off_by_the_program_or_options(self):
+        self.write("a.csv", "x\n1\n")
+        job = self.write("j.plain", 'load t from "../a.csv"\nshow 1\n')
+        pol = self.policy(sandbox=True)
+        r = self.cli(job, "--policy", pol)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--sandbox", r.stderr)
+        bad = self.write("bad_policy.json", json.dumps({"sandbox": True, "surprise": 1}))
+        self.assertEqual(self.cli(job, "--policy", bad).returncode, 2)
+        self.assertEqual(self.cli(job, "--policy", os.path.join(self.dir, "none.json")).returncode, 2)
+        self.assertEqual(self.cli(job, env={"PLAIN_POLICY": pol}).returncode, 1)  # also by environment variable
+
+    def test_policy_approved_addresses_and_denied_functions(self):
+        s = Server(lambda m, p, n: (200, {}, b"{}"))
+        self.addCleanup(s.stop)
+        job = self.write("j.plain", 'set r to fetch("%s/x")\nshow "fetched"\n' % s.url)
+        r = self.cli(job, "--policy", self.policy(allow_hosts=["*.example.com"]))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("approved addresses", r.stderr)
+        self.assertEqual(s.requests, [])
+        self.assertEqual(self.cli(job, "--policy", self.policy(allow_hosts=["127.0.0.1"])).returncode, 0)
+        d = self.cli(job, "--policy", self.policy(deny_functions=["fetch"]))
+        self.assertEqual(d.returncode, 1)
+        self.assertIn("not allowed in this environment", d.stderr)
+        sendjob = self.write("s.plain", 'send "x" to "%s/h"\n' % s.url)
+        self.assertEqual(self.cli(sendjob, "--policy", self.policy(deny_functions=["send"])).returncode, 1)
+
+    def test_policy_limits_cap_what_the_options_ask_for(self):
+        loop = self.write("l.plain", "repeat while true\n    set x to 1\n")
+        t0 = time.time()
+        r = self.cli(loop, "--policy", self.policy(max_timeout_seconds=1), "--timeout", "100")
+        self.assertEqual(r.returncode, 1)
+        self.assertLess(time.time() - t0, 20)
+        self.assertIn("time limit", r.stderr)
+        ai = self.write("a.plain", 'show ask_model("a"), ask_model("b"), ask_model("c")\n')
+        r = self.cli(ai, "--policy", self.policy(max_ai_calls=2), "--ai-limit", "50", env={"PLAIN_AI_PROVIDER": "mock"})
+        self.assertIn("limit of 2 AI calls", r.stderr)
+        self.write("big.csv", "a\n" + "1\n" * 50)
+        ld = self.write("ld.plain", 'load t from "big.csv"\n')
+        self.assertIn("limit of 10", self.cli(ld, "--policy", self.policy(max_load_rows=10), "--max-load-rows", "1000").stderr)
+
+    def test_a_policy_can_demand_an_audit_log(self):
+        job = self.write("j.plain", "show 1\n")
+        self.assertEqual(self.cli(job, "--policy", self.policy(require_audit=True)).returncode, 2)
+        forced = os.path.join(self.dir, "forced.jsonl")
+        self.assertEqual(self.cli(job, "--policy", self.policy(audit_log=forced), "--audit-log", os.path.join(self.dir, "other.jsonl")).returncode, 0)
+        self.assertTrue(os.path.exists(forced) and not os.path.exists(os.path.join(self.dir, "other.jsonl")))
+
+    def test_secrets_can_come_from_mounted_files(self):
+        d = os.path.join(self.dir, "secrets")
+        os.mkdir(d)
+        with open(os.path.join(d, "DB_PASSWORD"), "w") as f:
+            f.write("from-file\n")
+        job = self.write("j.plain", 'show secret("DB_PASSWORD")\n')
+        self.assertEqual(self.cli(job, env={"PLAIN_SECRETS_DIR": d}).stdout.strip(), "from-file")
+        self.assertEqual(self.cli(job, env={"PLAIN_SECRETS_DIR": d, "DB_PASSWORD": "from-env"}).stdout.strip(), "from-env")
+        evil = self.write("e.plain", 'show secret("../x")\n')
+        self.assertEqual(self.cli(evil, env={"PLAIN_SECRETS_DIR": d}).returncode, 1)
+
+    def test_doctor_reports_without_running_anything(self):
+        r = self.cli("--doctor")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(plain.__version__, r.stdout)
+        self.assertIn("SQLite", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
