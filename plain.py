@@ -4869,7 +4869,8 @@ def doctor(policy):
             ("Policy file", "loaded (%s)" % ", ".join(sorted(policy)) if policy else "none"), ("Secrets folder", os.environ.get("PLAIN_SECRETS_DIR", "/run/secrets")),
             ("Memory limit support", "yes" if _has_resource() else "no (this system)")]
     for k, v in rows:
-        print("%-26s %s" % (k, v))
+        safe_v = "[redacted]" if k == "Secrets folder" and v not in (None, "", "none") else v
+        print("%-26s %s" % (k, safe_v))
     return 0
 
 
